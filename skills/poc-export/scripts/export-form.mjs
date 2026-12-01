@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /** Offline POC 3.2 export: this CLI and the dashboard share one generator. */
-import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
@@ -87,10 +87,29 @@ async function main() {
   const { buildReportHtml, reportFileName } = await loadFormModule()
   const records = files.map(readProject)
   const now = new Date()
-  const out = values.out ?? join(tmpdir(), reportFileName(intent, records.map((project) => project.poc_id), now))
-  writeFileSync(out, buildReportHtml(intent, records, now), { encoding: 'utf8', mode: 0o600 })
-  process.stdout.write(`已生成：${resolve(out)}\n  模式：${values.mode}\n  意图：${intent}\n  项目数：${intent === 'new' ? 1 : records.length}\n`)
-  process.stdout.write('请在浏览器中打开填写，再用企业微信发送下载的回传 HTML。\n')
+  // One file per project: each goes to its own owner, so a merged document
+  // would have to be split again before anyone could fill it in.
+  const targets = intent === 'new' ? [null] : records
+  if (targets.length > 1 && values.out !== undefined && !existsSync(values.out)) {
+    // `--out` may name a directory that does not exist yet; creating it is the
+    // only way a multi-project export can keep one file per project.
+    mkdirSync(values.out, { recursive: true })
+  }
+  const written = []
+  for (const project of targets) {
+    const subject = project === null ? null : { name: project.name, owner: project.owner, pocId: project.poc_id }
+    const fileName = reportFileName(intent, subject, now)
+    const out = values.out === undefined
+      ? join(tmpdir(), fileName)
+      : targets.length > 1 || existsSync(values.out) && resolve(values.out) !== resolve(values.out)
+        ? join(values.out, fileName)
+        : values.out
+    writeFileSync(out, buildReportHtml(intent, project === null ? [] : [project], now), { encoding: 'utf8', mode: 0o600 })
+    written.push(resolve(out))
+  }
+  process.stdout.write(`已生成 ${written.length} 个表单文件：\n${written.map((path) => `  ${path}`).join('\n')}\n`)
+  process.stdout.write(`  模式：${values.mode}\n  意图：${intent}\n  项目数：${intent === 'new' ? 0 : records.length}\n`)
+  process.stdout.write('请在浏览器中打开填写；点「保存」会把内容写回表单文件，再用企业微信把文件发回。\n')
 }
 
 main().catch((error) => {

@@ -11,7 +11,8 @@
  * - No `@import`, no remote font, no remote image: the file has to open from
  *   `file://` on a locked-down laptop with no network.
  * - Every selector is prefixed `rp-` so it cannot collide with the Host shell.
- * - Both the interactive page and the read-only receipt live here. The receipt
- *   only reuses tokens and adds `rp-rec-*` layout rules.
+ * - Only the interactive page lives here. Saving writes the same document back
+ *   with the colleague's answers embedded, so there is no second "receipt"
+ *   style sheet to keep in sync.
  */
 export declare const REPORT_STYLE: string;

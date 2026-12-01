@@ -713,18 +713,31 @@ export type PocRequest = {
     intent?: FormIntentKind;
 };
 /**
- * One generated collection form, ready for the browser to save.
+ * One generated form file, ready for the browser to save.
  *
- * The HTML is generated on the Host rather than in the Client because the
- * generator needs the YAML serializer, and bundling `yaml` into the browser
- * module would add ~100 KiB to a page that never otherwise parses YAML.
+ * A progress export is one file PER project: each project goes to a different
+ * owner, so a merged document would have to be split again by hand before it
+ * could be filled in. The HTML is generated on the Host rather than in the
+ * Client because the generator needs the ledger's display projection, and
+ * bundling that into the browser module would add weight to a page that never
+ * otherwise parses YAML.
  */
-export interface ExportFormResult {
+export interface ExportFormFile {
     /** The whole self-contained document. */
     html: string;
-    /** The suggested download name. */
+    /** The suggested download name (`项目名称_负责人_记录进展_日期.html`). */
     fileName: string;
-    /** How many projects the form covers; `0` for a blank form. */
+    /** How many projects this file covers; `0` for a blank form. */
+    projectCount: number;
+    /** The project this file covers, or `null` for the blank new-project form. */
+    pocId: string | null;
+}
+export interface ExportFormResult {
+    /** One document per project, or a single blank form. */
+    files: ExportFormFile[];
+    /** How many files the export produced. */
+    fileCount: number;
+    /** How many projects the whole export covers; `0` for a blank form. */
     projectCount: number;
 }
 /**

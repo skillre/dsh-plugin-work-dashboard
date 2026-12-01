@@ -21,7 +21,7 @@ Work Dashboard (plugin)
     ├── Project detail   stage-aware skeleton: basic info / worklist, then the blocks the current gate needs
     ├── Risk board       severity swimlanes + a distribution figure
     ├── Global timeline  grouped by month + a monthly distribution + the silent projects
-    └── Export form      offline worksheets for new projects and plan-based progress reports
+    └── Export form      one offline worksheet per project for new registrations and plan-based progress reports
 ```
 
 ## Three bundled skills

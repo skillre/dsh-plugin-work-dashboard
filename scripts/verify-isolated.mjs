@@ -431,13 +431,15 @@ try {
     //      ledger cannot read would waste a colleague's afternoon.
     const filled = await rpcOk(origin, cookie, { action: 'export-form', mode: 'fill', pocIds: ['POC-2026-001'] })
     assert.equal(filled.projectCount, 1, 'the fill form must cover the requested project')
-    assert.ok(/<script>/.test(filled.html), 'the form must be self-contained, with its script inline')
-    assert.ok(!/<script[^>]+src=|<link[^>]+rel="stylesheet"/.test(filled.html), 'the form must reference no external asset')
-    assert.ok(filled.fileName.endsWith('.html'), 'the form must offer an html file name')
+    assert.equal(filled.files.length, 1, 'one project must produce exactly one form file')
+    const filledFile = filled.files[0]
+    assert.ok(/<script/.test(filledFile.html), 'the form must be self-contained, with its script inline')
+    assert.ok(!/<script[^>]+src=|<link[^>]+rel="stylesheet"/.test(filledFile.html), 'the form must reference no external asset')
+    assert.ok(filledFile.fileName.endsWith('.html'), 'the form must offer an html file name')
     const blank = await rpcOk(origin, cookie, { action: 'export-form', mode: 'blank', pocIds: [] })
     assert.equal(blank.projectCount, 0, 'a blank form covers no existing project')
-    assert.ok(blank.html.includes('新建项目 · POC 工作表'), 'the blank form must be titled as a new-project form')
-    report.endpoint.exportForm = { fill: filled.projectCount, blank: blank.projectCount, bytes: filled.html.length }
+    assert.ok(blank.files[0].html.includes('新建项目 · POC 工作表'), 'the blank form must be titled as a new-project form')
+    report.endpoint.exportForm = { fill: filled.projectCount, blank: blank.projectCount, bytes: filledFile.html.length }
     checks.push('api-export-form-fill')
     checks.push('api-export-form-blank')
 

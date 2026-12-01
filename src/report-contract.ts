@@ -71,7 +71,7 @@ export function readReport(input: string): Report {
     // Read only the exact inert data block emitted by the standalone generator.
     // No DOM, no evaluation, no file paths or operations from the attachment.
     const blocks = [...source.matchAll(/<script\s+type="application\/json"\s+id="poc-return-data"\s*>([^<]*)<\/script\s*>/gi)]
-    if (blocks.length !== 1) throw new Error('未找到唯一的回传数据。请发送填写后「生成回传文件」下载的新版 HTML，不能发原始空白表单。')
+    if (blocks.length !== 1) throw new Error('未找到唯一的回传数据。请发送组员点「保存」后得到的表单文件，不能发原始空白表单。')
     json = blocks[0]![1]!
   }
   let data: unknown

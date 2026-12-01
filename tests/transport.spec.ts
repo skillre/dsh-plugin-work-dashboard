@@ -82,7 +82,7 @@ function actions(overrides: Partial<ConsoleActions> = {}): () => Promise<Console
     async detail(pocId: string) { return pocId === 'POC-2026-001' ? DETAIL : null },
     async risks() { return { rows: [], counts: { high: 0, medium: 0, low: 0, unset: 0, total: 0 }, projectsWithRisks: 0, projectsTotal: 0 } },
     async timeline() { return { entries: [], range: null, months: [], silentProjects: [] } },
-    async exportForm() { return { html: '<html></html>', fileName: 'form.html', projectCount: 0 } },
+    async exportForm() { return { files: [{ html: '<html></html>', fileName: 'form.html', projectCount: 0, pocId: null }], fileCount: 1, projectCount: 0 } },
     ...overrides,
   })
 }
@@ -133,20 +133,20 @@ describe('the exact route', () => {
     expect(body.rpcId).toBe('rpc-2')
   })
 
-  it('answers export-form with the generated document', async () => {
+  it('answers export-form with one generated document per project', async () => {
     // The generator lives on the Host because it needs the YAML serializer;
     // the route only has to forward the mode and the ids.
     const seen: Array<{ mode: string; pocIds: readonly string[] }> = []
     const route = createExecuteRoute(actions({
       async exportForm(mode, pocIds) {
         seen.push({ mode, pocIds })
-        return { html: '<html></html>', fileName: `${mode}.html`, projectCount: pocIds.length }
+        return { files: pocIds.map((pocId) => ({ html: '<html></html>', fileName: `${pocId}.html`, projectCount: 1, pocId })), fileCount: pocIds.length, projectCount: pocIds.length }
       },
     }))
     const response = await route.fetch(request({ action: 'export-form', mode: 'fill', pocIds: ['POC-2026-001'] }))
     const body = await envelopeOf(response)
     expect((body.result as { ok: boolean }).ok).toBe(true)
-    expect((body.result as { value: { fileName: string } }).value.fileName).toBe('fill.html')
+    expect((body.result as { value: { files: Array<{ fileName: string }> } }).value.files[0]?.fileName).toBe('POC-2026-001.html')
     expect(seen).toEqual([{ mode: 'fill', pocIds: ['POC-2026-001'] }])
   })
 
