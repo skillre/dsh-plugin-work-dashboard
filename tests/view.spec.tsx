@@ -732,15 +732,15 @@ describe('export form', () => {
     expect(settings.closest('.wd-shell')).not.toBeNull()
   })
 
-  it('opens from the header and preselects the visible projects', async () => {
+  it('requires explicit selection when the export dialog shows several projects', async () => {
     await renderPage(makeApi())
     fireEvent.click(screen.getByRole('button', { name: '导出表单' }))
     const dialog = document.querySelector('.modal-wide') as HTMLElement
     expect(dialog).toBeTruthy()
     const rows = dialog.querySelectorAll('.export-row')
     expect(rows).toHaveLength(3)
-    // Every row starts selected: "export what I am looking at" is the default.
-    expect([...rows].every((row) => row.getAttribute('data-selected') === 'true')).toBe(true)
+    expect([...rows].every((row) => row.getAttribute('data-selected') === 'false')).toBe(true)
+    expect(screen.getByRole('button', { name: '生成并下载' })).toHaveProperty('disabled', true)
   })
 
   it('asks the Host for a fill form covering the selection', async () => {
@@ -748,13 +748,24 @@ describe('export form', () => {
     await renderPage(api)
     fireEvent.click(screen.getByRole('button', { name: '导出表单' }))
     const dialog = document.querySelector('.modal-wide') as HTMLElement
-    // Uncheck one row so the request has a real selection.
+    // Check exactly one row. The other two must not appear in the request.
     const first = dialog.querySelector('.export-row-signature') ?? dialog.querySelectorAll('.export-row input')[0]
     fireEvent.click(first as HTMLElement)
     fireEvent.click(screen.getByRole('button', { name: '生成并下载' }))
     await waitFor(() => expect(api.lastExport).toBeDefined())
     expect(api.lastExport?.mode).toBe('fill')
-    expect(api.lastExport?.pocIds.length).toBe(2)
+    expect(api.lastExport?.pocIds).toHaveLength(1)
+  })
+
+  it('does not export previously selected projects hidden by the stage filter', async () => {
+    const api = makeApi()
+    await renderPage(api)
+    fireEvent.click(screen.getByRole('button', { name: '导出表单' }))
+    fireEvent.click(screen.getByRole('button', { name: '全选' }))
+    const filters = screen.getByRole('group', { name: '按阶段筛选' })
+    fireEvent.click(within(filters).getByRole('button', { name: /^G2/ }))
+    fireEvent.click(screen.getByRole('button', { name: '生成并下载' }))
+    await waitFor(() => expect(api.lastExport?.pocIds).toEqual(['POC-2026-001']))
   })
 
   it('asks for a blank form when the new-project intent is chosen', async () => {
@@ -777,6 +788,7 @@ describe('export form', () => {
     await renderPage(api)
     fireEvent.click(screen.getByRole('button', { name: '导出表单' }))
     fireEvent.click(screen.getByRole('button', { name: /记录进展/ }))
+    fireEvent.click(screen.getByRole('button', { name: '全选' }))
     fireEvent.click(screen.getByRole('button', { name: '生成并下载' }))
     await waitFor(() => expect(api.lastExport).toBeDefined())
     expect(api.lastExport?.intent).toBe('progress')
@@ -787,6 +799,7 @@ describe('export form', () => {
     await renderPage(makeApi())
     fireEvent.click(screen.getByRole('button', { name: '导出表单' }))
     expect(document.querySelector('.modal-wide')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: '全选' }))
     fireEvent.click(screen.getByRole('button', { name: '生成并下载' }))
     await waitFor(() => expect(document.querySelector('.modal-wide')).toBeNull())
   })

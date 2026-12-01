@@ -13,7 +13,8 @@
  */
 
 import { normalizeStage, numberOrNull, text } from './gap.js'
-import type { GlobalTimeline, PocRecord, TimelineEntry } from './types.js'
+import { roundActual, roundEvidence } from './progress.js'
+import type { GlobalTimeline, PocRecord, ProgressRecord, TimelineEntry } from './types.js'
 
 /** `true` when a value is a real `YYYY-MM-DD` date. */
 function isDate(value: string): boolean {
@@ -40,12 +41,12 @@ export function buildGlobalTimeline(records: readonly PocRecord[], options: { st
       continue
     }
     for (const raw of progress) {
-      const entry = (raw ?? {}) as Record<string, unknown>
-      const evidence = Array.isArray(entry.evidence) ? entry.evidence : []
-      const customer = (entry.customer ?? {}) as Record<string, unknown>
-      const next = (entry.next ?? {}) as Record<string, unknown>
+      const entry: ProgressRecord = raw ?? {}
+      const evidence = roundEvidence(entry)
+      const customer = entry.customer ?? {}
+      const next = entry.next ?? {}
       const titles = evidence
-        .map((item) => text((item as Record<string, unknown> | null | undefined)?.title))
+        .map((item) => text(item?.title))
         .filter((title) => title !== '')
       entries.push({
         pocId,
@@ -55,7 +56,7 @@ export function buildGlobalTimeline(records: readonly PocRecord[], options: { st
         seq: numberOrNull(entry.seq),
         type: text(entry.type),
         goal: text(entry.goal),
-        actual: text(entry.actual),
+        actual: roundActual(entry),
         completion: text(entry.completion),
         evidence: titles.join(' · '),
         evidenceCount: evidence.length,
@@ -63,7 +64,7 @@ export function buildGlobalTimeline(records: readonly PocRecord[], options: { st
         recognition: text(customer.recognition),
         gate3_1: text(entry.gate3_1),
         gate3_2: text(entry.gate3_2),
-        nextGoal: text(next.goal),
+        nextGoal: Array.isArray(entry.next_plans) ? entry.next_plans.map((plan) => `${plan.goal} · ${plan.owner} · ${plan.deadline}`).join('；') : text(next.goal),
         nextOwner: text(next.owner),
         nextDeadline: text(next.deadline),
       })

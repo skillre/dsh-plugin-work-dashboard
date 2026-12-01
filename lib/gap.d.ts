@@ -21,7 +21,7 @@
  * the only writer of those fields, and a second implementation here would
  * eventually disagree with CI.
  */
-import type { GapItem, GapLevel, PocRecord, StageId } from './types.js';
+import type { GapItem, GapLevel, PocRecord, ProgressRecord, StageId } from './types.js';
 import { type RulesBundle } from './rules.js';
 /** Normalize the free-form `stage` string onto a stage id. */
 export declare function normalizeStage(raw: unknown): {
@@ -63,7 +63,7 @@ export declare function readDimensions(poc: PocRecord): {
     nextMilestone: boolean;
 };
 /** The newest progress entry, or `null`. */
-export declare function latestProgress(poc: PocRecord): Record<string, unknown> | null;
+export declare function latestProgress(poc: PocRecord): ProgressRecord | null;
 /** The newest progress date, or `null`. */
 export declare function lastProgressDate(poc: PocRecord): string | null;
 /** Whole days between a `YYYY-MM-DD` date and the scan clock. */

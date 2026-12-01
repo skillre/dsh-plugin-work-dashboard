@@ -22,7 +22,8 @@
  * eventually disagree with CI.
  */
 
-import type { GapItem, GapLevel, PocRecord, StageId } from './types.js'
+import type { GapItem, GapLevel, PocRecord, ProgressRecord, StageId } from './types.js'
+import { roundEvidence, structuredLines } from './progress.js'
 import { FALLBACK_RULE_META, fallbackRules, type RuleThresholds, type RulesBundle } from './rules.js'
 
 /** Stage prefixes a raw `stage` value can normalize to, in order. */
@@ -149,7 +150,7 @@ export function readDimensions(poc: PocRecord): {
   // `outcome` is mostly auto-derived from the last progress entry, so a project
   // that has progressed but not yet had its outcome summarised still counts:
   // evidence exists when either the outcome or the newest entry carries it.
-  const lastEvidence = Array.isArray(last?.evidence) ? last!.evidence! : []
+  const lastEvidence = roundEvidence(last)
   return {
     achievement: !blank(outcome.achievement),
     evidence: !blank(outcome.our_proof) || lastEvidence.length > 0,
@@ -159,10 +160,10 @@ export function readDimensions(poc: PocRecord): {
 }
 
 /** The newest progress entry, or `null`. */
-export function latestProgress(poc: PocRecord): Record<string, unknown> | null {
+export function latestProgress(poc: PocRecord): ProgressRecord | null {
   const progress = Array.isArray(poc.progress) ? poc.progress : []
   const last = progress.length === 0 ? null : progress[progress.length - 1]
-  return (last ?? null) as Record<string, unknown> | null
+  return last ?? null
 }
 
 /** The newest progress date, or `null`. */
@@ -238,26 +239,32 @@ export function scanGaps(poc: PocRecord, options: ScanOptions): GapItem[] {
 
   // R7 — testing started before G2 was ready.
   const ready = text(plan.gate2?.ready)
-  if (progress.length > 0 && ready !== 'Ready') {
+  const hasTesting = progress.some((entry) => {
+    const lines = structuredLines(entry)
+    return lines === undefined || lines.some((line) => (line.scenario_ids?.length ?? 0) > 0 || (line.criteria_ids?.length ?? 0) > 0)
+  })
+  if (hasTesting && ready !== 'Ready') {
     gaps.push(gap(poc, 'R7-g2-not-ready', { field: 'plan.gate2.ready', params: { ready: ready === '' ? '未设置' : ready } }))
   }
 
   // R8–R10 — the proof chain, judged by the NEWEST progress entry only.
   if (last !== null) {
-    const evidence = Array.isArray(last.evidence) ? last.evidence : []
-    const actual = text(last.actual)
-    const recognition = text((last.customer as Record<string, unknown> | null | undefined)?.recognition)
-    // R8: a claimed result with nothing behind it.
-    if (actual !== '' && evidence.length === 0) {
+    const lines = structuredLines(last)
+    const units = lines === undefined ? [{ actual: last.actual, evidence: last.evidence, review: {
+      recognition: last.customer?.recognition, gate3_1: last.gate3_1, gate3_2: last.gate3_2,
+    }, status: null }] : lines
+    // Report one finding per rule per project. Each rule still checks each work
+    // item independently: a sibling's evidence cannot excuse a missing proof.
+    if (units.some((unit) => text(unit.actual) !== '' && !unit.evidence?.length && unit.status !== '未开始' && unit.status !== '取消')) {
       gaps.push(gap(poc, 'R8-progress-no-evidence', { field: 'progress.evidence', params: { seq: numberOrNull(last.seq) ?? 0 } }))
     }
-    // R9: evidence exists, but the customer has not confirmed it.
-    if (evidence.length > 0 && (recognition === '未认可' || recognition === '待确认')) {
-      gaps.push(gap(poc, 'R9-evidence-no-recognition', { field: 'progress.customer.recognition', params: { recognition } }))
+    const pending = units.find((unit) => unit.evidence?.length && ['未认可', '待确认'].includes(text(unit.review?.recognition) || (lines ? '待确认' : '')))
+    if (pending) {
+      gaps.push(gap(poc, 'R9-evidence-no-recognition', { field: 'progress.customer.recognition', params: { recognition: text(pending.review?.recognition) || '待确认' } }))
     }
-    // R10: provable, but never confirmed.
-    if (text(last.gate3_1) === '可证明' && text(last.gate3_2) !== '已确认') {
-      gaps.push(gap(poc, 'R10-g3-1-without-g3-2', { field: 'progress.gate3_2', params: { gate3_2: text(last.gate3_2) === '' ? '未填' : text(last.gate3_2) } }))
+    const provable = units.find((unit) => unit.review?.gate3_1 === '可证明' && unit.review?.gate3_2 !== '已确认')
+    if (provable) {
+      gaps.push(gap(poc, 'R10-g3-1-without-g3-2', { field: 'progress.gate3_2', params: { gate3_2: text(provable.review?.gate3_2) || '未填' } }))
     }
   }
 

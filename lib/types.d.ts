@@ -134,7 +134,40 @@ export interface RiskRecord {
  * variant to tolerate here — reading it as "no scenario links" would silently
  * demote every scenario from 已证明 back to 未开始.
  */
+export interface ProgressPlanRecord {
+    id: string;
+    goal: string;
+    owner: string;
+    deadline: string;
+}
+export interface ProgressLineRecord {
+    plan_id?: string;
+    title: string;
+    status: string;
+    actual: string;
+    evidence?: EvidenceRecord[];
+    customer?: {
+        synced_with?: string;
+        feedback?: string;
+    };
+    scenario_ids?: string[];
+    criteria_ids?: string[];
+    completion?: string;
+    review?: {
+        gate3_1?: string;
+        gate3_2?: string;
+        recognition?: string;
+    };
+}
 export interface ProgressRecord {
+    /** Structured round fields; absent on preserved v3.1 history. */
+    submission_id?: string;
+    lines?: ProgressLineRecord[];
+    next_plans?: ProgressPlanRecord[];
+    stage_notes?: {
+        stage: 'G0' | 'G1' | 'G2' | 'G4';
+        text: string;
+    }[];
     seq?: number | null;
     date?: string | null;
     type?: string | null;
@@ -236,7 +269,7 @@ export interface OrgRecord {
  */
 export interface PocRecord {
     /**
-     * The data-shape version, fixed `"3.1"`.
+     * Data shape: legacy 3.1 or structured 3.2.
      *
      * Optional only because the reader must not crash on a file that lacks it —
      * the ledger's validator rejects such a file with `E-VERSION`, so a record
@@ -507,13 +540,16 @@ export interface RulesProvenance {
     rulesVersion: string;
     /** The data-shape version from `config/enums`/projects, when known. */
     schemaVersion: string;
-    /** `true` when at least one project file declares `schema_version: "3.1"`. */
+    /** Whether every loaded project uses a recognized ledger shape. */
     schemaCurrent: boolean;
     /** The staleness limits in force, from `config/health.yaml`. */
     healthSource: 'ledger' | 'fallback';
 }
 /** One progress entry as the detail page receives it: every field present. */
 export interface ProgressView {
+    lines?: ProgressLineRecord[];
+    nextPlans?: ProgressPlanRecord[];
+    stageNotes?: NonNullable<ProgressRecord['stage_notes']>;
     seq: number | null;
     date: string;
     type: string;

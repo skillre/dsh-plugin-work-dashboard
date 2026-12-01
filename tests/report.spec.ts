@@ -1,0 +1,186 @@
+import { describe, expect, it } from 'vitest'
+import { JSDOM } from 'jsdom'
+import YAML from 'yaml'
+import { buildReportHtml } from '../src/report-form.js'
+import { previousPlans, projectBase, readReport } from '../src/report-contract.js'
+import { prepareReport } from '../src/report-import.js'
+import { scanGaps } from '../src/gap.js'
+import type { PocRecord } from '../src/types.js'
+
+const now = new Date('2026-12-01T18:00:00Z')
+const poc = 'POC-900'
+const seedId = 'plan-abcd1234-0000-4000-8000-000000000001'
+const followUpId = 'plan-abcd1234-0000-4000-8000-000000000002'
+const seed: PocRecord = {
+  schema_version: '3.2', poc_id: poc, name: '测试项目', stage: 'G2-方案验证', status: '进行中',
+  org: { company: '示例客户' }, owner: '示例负责人', gate0: { why_us: '原值' },
+  plan: { scenarios: [{ id: 'scn-01', name: '只验证一项' }] }, outcome: {},
+  progress: [
+    { seq: 7, date: '2026-11-28', type: 'Checkpoint', change: '目标调整', next: { goal: '不要复活的旧计划' } },
+    { seq: 9, date: '2026-11-20', type: 'Checkpoint', change: '目标调整', submission_id: '9ced0010-581f-4d23-9fe6-ff8111223344',
+      lines: [], next_plans: [{ id: seedId, goal: '验证上轮计划', owner: '甲', deadline: '2026-12-10' }] },
+  ],
+}
+const newIdentity = { name: '示例', company: '示例客户', owner: '负责人甲', tech_owner: '客户乙' }
+const gate0 = { why_customer: '客户当前存在问题', why_us: '验证能力', decision_chain: '技术与业务评审', post_poc_decision: '确认下一阶段' }
+const round = {
+  submission_id: '9ced0010-581f-4d23-9fe6-ff8111223355', date: '2026-12-02', type: 'Checkpoint', change: '证据补充',
+  lines: [{ plan_id: seedId, title: '验证上轮计划', status: '已完成', actual: '测试项已记录', evidence: [{ title: '报告' }] }],
+  next_plans: [{ id: followUpId, goal: '下次逐项对照的计划', owner: '乙', deadline: '2026-12-15' }],
+}
+const make = (entry = round, project = seed) => ({ format: 'poc-report/1', ledger_version: '3.2', intent: 'progress', changes: [{
+  poc_id: poc, base: projectBase(project), round: entry,
+}] })
+const loaded = (project = seed) => new Map([[poc, '# 同事的注释\n' + YAML.stringify(project)]])
+const decode = (value: unknown) => readReport(JSON.stringify(value))
+
+function boot(html: string) {
+  const errors: string[] = []
+  const blobs: Blob[] = []
+  const dom = new JSDOM(html, {
+    runScripts: 'dangerously', url: 'https://form.test/poc.html',
+    beforeParse(win) {
+      const window = win as Window & typeof globalThis
+      win.addEventListener('error', (e) => errors.push(e.message))
+      window.Blob = Blob
+      window.URL.createObjectURL = (blob: Blob) => { blobs.push(blob); return 'blob:https://form.test/receipt' }
+      window.URL.revokeObjectURL = () => {}
+      window.HTMLAnchorElement.prototype.click = () => {}
+      win.scrollTo = () => {}
+    },
+  })
+  const { window: win } = dom
+  const doc = win.document
+  function node<T extends HTMLElement = HTMLElement>(selector: string, root: ParentNode = doc): T {
+    const el = root.querySelector<T>(selector)
+    if (!el) throw new Error(`控件不存在：${selector}`)
+    return el
+  }
+  function fill(selector: string, value: string, root: ParentNode = doc) {
+    const el = node<HTMLInputElement>(selector, root)
+    el.value = value
+    el.dispatchEvent(new win.Event('input', { bubbles: true }))
+    el.dispatchEvent(new win.Event('change', { bubbles: true }))
+  }
+  return { doc, node, fill, blobs, errors, close: () => win.close() }
+}
+
+function scriptInput(html: string): Record<string, unknown> {
+  const dom = new JSDOM(html)
+  try { return JSON.parse(dom.window.document.getElementById('poc-report-input')!.textContent!) }
+  finally { dom.window.close() }
+}
+
+describe('POC 3.2 append and read contract', () => {
+  it('reads only the latest appended plan; an empty next list is authoritative', () => {
+    expect(previousPlans(seed).map((p) => p.id)).toEqual([seedId])
+    expect(previousPlans({ ...seed, progress: [...seed.progress!, { next_plans: [] }] })).toEqual([])
+    expect(previousPlans({ progress: [seed.progress![0]!] })[0]?.id).toBe('legacy-7')
+  })
+
+  it('preserves YAML comments and existing fields, appends exactly once, and echoes next plans', () => {
+    const input = decode(make())
+    const first = prepareReport(input, loaded())[0]!
+    expect(first.action).toBe('append')
+    expect(first.seq).toBe(10)
+    expect(first.yaml).toContain('# 同事的注释')
+    const result = YAML.parse(first.yaml!)
+    expect(result.progress.slice(0, 2)).toEqual(seed.progress)
+    expect(result.gate0).toEqual(seed.gate0)
+    expect(result.progress.at(-1)).not.toHaveProperty('actual')
+    expect(result.progress.at(-1).lines[0]).not.toHaveProperty('review')
+    expect(prepareReport(input, new Map([[poc, first.yaml!]]))).toEqual([{ pocId: poc, action: 'unchanged', seq: 10 }])
+    expect(() => prepareReport(decode(make({ ...round, date: '2026-12-03' })), new Map([[poc, first.yaml!]]))).toThrow(/编号已入账.*内容不同/)
+    const next = scriptInput(buildReportHtml('progress', [result], now))
+    expect(next).toMatchObject({ today: '2026-12-02', projects: [{ round_count: 3, previous_plans: round.next_plans }] })
+  })
+
+  it('rejects wrong/stale/missing facts and foreign plans', () => {
+    expect(() => prepareReport(decode(make()), loaded({ ...seed, name: '期间有改动' }))).toThrow(/重新导出/)
+    expect(() => prepareReport(decode(make()), new Map())).toThrow(/不存在/)
+    expect(() => prepareReport(decode(make({ ...round, lines: [] })), loaded())).toThrow(/逐项/)
+    expect(() => prepareReport(decode(make({ ...round, lines: [{ ...round.lines[0]!, title: '错误标题' }] })), loaded())).toThrow(/不匹配/)
+    expect(() => decode({ ...make(), changes: [{ ...make().changes[0], poc_id: '../x' }] })).toThrow(/poc_id/)
+    expect(() => decode(make({ ...round, date: '2026-02-31' }))).toThrow(/date/)
+    expect(() => decode(make({ ...round, lines: [{ ...round.lines[0]!, review: { gate3_1: '可证明' } } as typeof round.lines[number]] }))).toThrow(/Unrecognized/)
+    expect(() => readReport(buildReportHtml('progress', [seed], now))).toThrow(/原始空白表单/)
+  })
+
+  it('refuses progress export and import for an ended project', () => {
+    for (const ended of [{ ...seed, stage: 'closed' }, { ...seed, status: '已取消' }]) {
+      expect(() => buildReportHtml('progress', [ended], now)).toThrow(/已结束/)
+      expect(() => prepareReport(decode(make(round, ended)), loaded(ended))).toThrow(/已结束/)
+    }
+  })
+
+  it('allows new registration with no progress and never overwrites an existing id', () => {
+    const input = decode({ format: 'poc-report/1', ledger_version: '3.2', intent: 'new', changes: [{ poc_id: poc, identity: newIdentity, gate0 }] })
+    expect(YAML.parse(prepareReport(input, new Map())[0]!.yaml!)).toMatchObject({ progress: [], stage: 'G0-立项', status: '未开始', gate0 })
+    expect(() => prepareReport(input, loaded())).toThrow(/已存在/)
+  })
+
+  it('does not borrow proof from a sibling item or mistake a plan-only round for testing', () => {
+    expect(scanGaps({ ...seed, progress: [seed.progress![1]!] }, { now, stallDays: 45 }).map((gap) => gap.rule)).not.toContain('R7-g2-not-ready')
+    const decoded = decode(make({ ...round, lines: [...round.lines, { title: '未有证据的另一项', status: '已完成', actual: '实际情况' } as typeof round.lines[number]] }))
+    const project = YAML.parse(prepareReport(decoded, loaded())[0]!.yaml!)
+    const rules = scanGaps(project, { now, stallDays: 45 }).map((gap) => gap.rule)
+    expect(rules).toContain('R8-progress-no-evidence')
+    expect(rules).toContain('R9-evidence-no-recognition')
+  })
+})
+
+describe('real standalone form script ↔ inert receipt ↔ import', () => {
+  it('reconciles carry-over, adds unplanned work, writes a candidate, carries a new plan', async () => {
+    const t = boot(buildReportHtml('progress', [seed], now))
+    try {
+      expect(t.errors).toEqual([])
+      expect(t.doc.querySelectorAll('.rp-item')).toHaveLength(1)
+      expect(t.doc.querySelector('[data-role="line-status"][aria-pressed="true"]')).toBeNull()
+      t.fill('[data-role="round"][data-field="type"]', 'Checkpoint')
+      t.fill('[data-role="round"][data-field="change"]', '证据补充')
+      const card = t.node('.rp-item')
+      t.node('[data-value="已完成"]', card).click()
+      t.fill('[data-role="line-actual"]', '逐项填报，保留 </script> 和 & 安全文本', card)
+      t.node('[data-act="add-line"]').click()
+      const extra = t.doc.querySelectorAll('.rp-item')[1]!
+      t.fill('[data-role="line-title"]', '计划外培训', extra)
+      t.node('[data-value="进行中"]', extra).click()
+      t.fill('[data-role="line-actual"]', '范围已沟通', extra)
+      t.node('[data-role="plans-choice"][value="has"]').click()
+      const firstPlan = t.doc.querySelector('[data-role="plan-goal"]')
+      if (!firstPlan) t.node('[data-act="add-plan"]').click()
+      const goalInput = t.node<HTMLInputElement>('[data-role="plan-goal"]')
+      expect(goalInput.maxLength).toBe(500)
+      t.fill('[data-role="plan-goal"]', '甲'.repeat(501))
+      t.fill('[data-role="plan-owner"]', '责任人')
+      t.fill('[data-role="plan-deadline"]', '2026-12-12')
+      t.node('[data-act="export"]').click()
+      expect(t.blobs).toHaveLength(0)
+      expect(t.doc.body.textContent).toContain('目标不能超过 500 字')
+      t.fill('[data-role="plan-goal"]', '下次就照这条做')
+      t.node('[data-act="export"]').click()
+      expect(t.errors).toEqual([])
+      expect(t.blobs).toHaveLength(1)
+      const receipt = await t.blobs[0]!.text()
+      const parsed = readReport(receipt)
+      expect(parsed).toMatchObject({ intent: 'progress', changes: [{ round: { lines: [{ plan_id: seedId, actual: expect.stringContaining('</script>') }, { title: '计划外培训' }] } }] })
+      const next = YAML.parse(prepareReport(parsed, loaded())[0]!.yaml!)
+      expect(previousPlans(next).map((plan) => plan.goal)).toEqual(['下次就照这条做'])
+      expect(receipt.match(/<script\b/gi)).toHaveLength(1)
+    } finally { t.close() }
+  })
+
+  it('actually downloads a new-project receipt without any first round', async () => {
+    const t = boot(buildReportHtml('new', [], now))
+    try {
+      for (const [name, value] of Object.entries({ pocId: poc, name: '测试立项', owner: '甲', company: '示例单位' })) t.fill(`[data-role="identity"][data-field="${name}"]`, value)
+      for (const name of ['whyCustomer', 'whyUs', 'decisionChain', 'postPocDecision', 'techOwner']) t.fill(`[data-role="gate0"][data-field="${name}"]`, '立项事实')
+      t.node('[data-act="export"]').click()
+      expect(t.errors).toEqual([])
+      expect(t.blobs).toHaveLength(1)
+      const report = readReport(await t.blobs[0]!.text())
+      expect(report.changes[0]).not.toHaveProperty('round')
+      expect(YAML.parse(prepareReport(report, new Map())[0]!.yaml!).progress).toEqual([])
+    } finally { t.close() }
+  })
+})

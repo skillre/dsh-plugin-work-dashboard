@@ -21,6 +21,7 @@
  */
 
 import { useMemo, useState } from 'react'
+import { canReportProgress } from '../progress.js'
 import type { ClientApi } from './api.js'
 import type { ProjectSummary } from '../types.js'
 import { format, type Translate } from './text.js'
@@ -37,7 +38,7 @@ interface SelectableProject {
 }
 
 /** What the colleague is doing; decides how much of the form is editable. */
-type ExportIntent = 'new' | 'supplement' | 'progress'
+type ExportIntent = 'new' | 'progress'
 
 /** The stage buckets the filter offers, in reading order. */
 const STAGE_FILTERS: ReadonlyArray<{ key: string; label: string }> = [
@@ -46,7 +47,6 @@ const STAGE_FILTERS: ReadonlyArray<{ key: string; label: string }> = [
   { key: 'G2', label: 'G2' },
   { key: 'G3', label: 'G3' },
   { key: 'G4', label: 'G4' },
-  { key: 'closed', label: '已结束' },
 ]
 
 /**
@@ -67,12 +67,12 @@ export function ExportFormDialog({ api, projects, t, onClose, onError }: {
   onError(message: string): void
 }): JSX.Element {
   const rows = useMemo<SelectableProject[]>(
-    () => projects.map((project) => ({
+    () => projects.filter((project) => !project.closed && canReportProgress(project.stageLabel, project.status)).map((project) => ({
       pocId: project.pocId,
       name: project.name,
       company: project.company,
       stage: project.stageLabel,
-      stageKey: project.closed ? 'closed' : project.stage ?? 'unknown',
+      stageKey: project.stage ?? 'unknown',
     })),
     [projects],
   )
@@ -80,16 +80,18 @@ export function ExportFormDialog({ api, projects, t, onClose, onError }: {
    * The intent, and the stage filter that goes with it.
    *
    * `new` takes no projects at all, so a selection is meaningless there; the
-   * other two are batch actions and a colleague almost always wants "every G0
-   * project", not "all thirty".
+   * progress action can cover multiple projects for the same recipient.
    */
-  const [intent, setIntent] = useState<ExportIntent>('supplement')
+  const [intent, setIntent] = useState<ExportIntent>('progress')
   const [stageFilter, setStageFilter] = useState<string | null>(null)
   const visibleRows = useMemo(
     () => (stageFilter === null ? rows : rows.filter((row) => row.stageKey === stageFilter)),
     [rows, stageFilter],
   )
-  const [selected, setSelected] = useState<Set<string>>(() => new Set(rows.map((row) => row.pocId)))
+  // The offline file can be forwarded. A batch must be an explicit selection,
+  // not a default that accidentally includes another recipient's project.
+  const [selected, setSelected] = useState<Set<string>>(() => new Set(rows.length === 1 ? [rows[0]!.pocId] : []))
+  const selectedIds = visibleRows.filter((row) => selected.has(row.pocId)).map((row) => row.pocId)
   const [busy, setBusy] = useState(false)
 
   const toggle = (pocId: string): void => {
@@ -109,15 +111,15 @@ export function ExportFormDialog({ api, projects, t, onClose, onError }: {
   /**
    * Generate and download.
    *
-   * No selection means a blank new-project form, which is the documented
-   * behaviour and the common case for a colleague starting a fresh POC. It is
-   * therefore a normal path, not an error.
+   * The stage filter limits exports as well as the visible rows. Selections from
+   * other stages can be restored by changing the filter, but never sent unseen.
    */
   const generate = async (): Promise<void> => {
+    if (intent === 'progress' && selectedIds.length === 0) return
     setBusy(true)
     try {
       const mode = intent === 'new' ? 'blank' : 'fill'
-      const result = await api.exportForm(mode, mode === 'blank' ? [] : [...selected], intent)
+      const result = await api.exportForm(mode, mode === 'blank' ? [] : selectedIds, intent)
       const blob = new Blob([result.html], { type: 'text/html;charset=utf-8' })
       const url = URL.createObjectURL(blob)
       const anchor = document.createElement('a')
@@ -156,17 +158,9 @@ export function ExportFormDialog({ api, projects, t, onClose, onError }: {
         <div className="modal-content">
           <p className="modal-lead">{t('exportSubtitle')}</p>
 
-          {/*
-            * The intent comes first because it decides what the form ASKS, not
-            * just how much of it is shown. Registering a project, filling in the
-            * current stage and appending one progress round are three different
-            * documents, and a colleague picking the wrong one wastes the whole
-            * round trip.
-            */}
           <div className="export-intent" role="group" aria-label={t('exportIntentLabel')}>
             {([
               { key: 'new' as const, label: t('exportIntentNew'), hint: t('exportIntentNewHint') },
-              { key: 'supplement' as const, label: t('exportIntentSupplement'), hint: t('exportIntentSupplementHint') },
               { key: 'progress' as const, label: t('exportIntentProgress'), hint: t('exportIntentProgressHint') },
             ]).map((option) => (
               <button
@@ -220,7 +214,7 @@ export function ExportFormDialog({ api, projects, t, onClose, onError }: {
               <div className="export-toolbar">
                 <button type="button" className="btn btn-small" onClick={selectAll} disabled={busy}>{t('exportSelectAll')}</button>
                 <button type="button" className="btn btn-small" onClick={selectNone} disabled={busy}>{t('exportSelectNone')}</button>
-                <span className="export-count">{format(t('exportSelected'), { count: selected.size })}</span>
+                <span className="export-count">{format(t('exportSelected'), { count: selectedIds.length })}</span>
               </div>
             </>
           )}
@@ -256,7 +250,7 @@ export function ExportFormDialog({ api, projects, t, onClose, onError }: {
 
           {intent === 'new' ? null : (
             <div className="helper-box">
-              {selected.size === 0 ? t('exportBlankHint') : t('exportHint')}
+              {selectedIds.length === 0 ? t('exportBlankHint') : t('exportHint')}
             </div>
           )}
         </div>
@@ -267,7 +261,7 @@ export function ExportFormDialog({ api, projects, t, onClose, onError }: {
             type="button"
             className="btn btn-primary"
             onClick={() => { void generate() }}
-            disabled={busy || (intent !== 'new' && selected.size === 0)}
+            disabled={busy || (intent !== 'new' && selectedIds.length === 0)}
           >
             {busy ? <><span className="spinner" /> {t('exportGenerating')}</> : t('exportGenerate')}
           </button>

@@ -22,7 +22,8 @@ import { RepoCache, RepoError, assertSafeCacheRoot } from './repo.js'
 import { buildRiskBoard } from './risks.js'
 import { buildGlobalTimeline } from './timeline.js'
 import { text } from './gap.js'
-import { buildFormHtml, formFileName, projectForForm } from './form.js'
+import { canReportProgress } from './progress.js'
+import { buildReportHtml, reportFileName } from './report-form.js'
 import { registerBundledSkills } from './skill.js'
 import { createExecuteRoute } from './transport.js'
 import type { ConsoleActions, HostConnection } from './transport.js'
@@ -119,25 +120,21 @@ export function createRuntime(config: WorkDashboardConfig, options: { home?: str
      * rather than an error, because a stale browser tab holding an id that was
      * renamed in the ledger should still produce the projects it can.
      */
-    async exportForm(mode, pocIds, intent): Promise<ExportFormResult> {
+    async exportForm(mode, pocIds): Promise<ExportFormResult> {
       await this.prepare()
       const stamp = now()
-      // Default from `mode` so an older Client bundle keeps working.
-      const resolved = intent ?? (mode === 'blank' ? 'new' : 'supplement')
       if (mode === 'blank') {
-        return {
-          html: buildFormHtml({ mode: 'blank', intent: resolved, projects: [], now: stamp }),
-          fileName: formFileName({ mode: 'blank', pocIds: [], now: stamp }),
-          projectCount: 0,
-        }
+        return { html: buildReportHtml('new', [], stamp), fileName: reportFileName('new', [], stamp), projectCount: 0 }
       }
       const wanted = new Set(pocIds)
       const records = (await loadOrEmpty()).filter((record) => wanted.has(text(record.poc_id)))
-      const projects = records.map(projectForForm)
+      if (records.length === 0) throw new RepoError('unknown-project', '没有匹配的项目，请刷新列表后重试。', {})
+      const ended = records.find((record) => !canReportProgress(record.stage, record.status))
+      if (ended) throw new RepoError('unknown-project', `${text(ended.poc_id)} 已结束，不能导出记录进展表单。`, { pocId: text(ended.poc_id) })
       return {
-        html: buildFormHtml({ mode: 'fill', intent: resolved, projects, now: stamp }),
-        fileName: formFileName({ mode: 'fill', pocIds: records.map((record) => text(record.poc_id)), now: stamp }),
-        projectCount: projects.length,
+        html: buildReportHtml('progress', records, stamp),
+        fileName: reportFileName('progress', records.map((record) => text(record.poc_id)), stamp),
+        projectCount: records.length,
       }
     },
   }

@@ -436,7 +436,7 @@ try {
     assert.ok(filled.fileName.endsWith('.html'), 'the form must offer an html file name')
     const blank = await rpcOk(origin, cookie, { action: 'export-form', mode: 'blank', pocIds: [] })
     assert.equal(blank.projectCount, 0, 'a blank form covers no existing project')
-    assert.ok(blank.html.includes('POC 新建项目表单'), 'the blank form must be titled as a new-project form')
+    assert.ok(blank.html.includes('新建项目 · POC 工作表'), 'the blank form must be titled as a new-project form')
     report.endpoint.exportForm = { fill: filled.projectCount, blank: blank.projectCount, bytes: filled.html.length }
     checks.push('api-export-form-fill')
     checks.push('api-export-form-blank')
