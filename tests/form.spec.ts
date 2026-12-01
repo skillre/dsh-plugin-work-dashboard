@@ -131,7 +131,9 @@ describe('project → form', () => {
     const form = projectForForm(bare)
     expect(form.gate0.decision_chain).toBe('')
     expect(form.plan.criteria).toEqual([])
-    expect(form.progress.evidence).toEqual([])
+    // One blank row is seeded so the required evidence field has somewhere to
+    // type. It is all-blank, so it still counts as "nothing recorded".
+    expect(form.progress.evidence).toEqual([{ title: '', link: '', type: '' }])
   })
 
   it('keeps a zero amount distinct from an empty one', () => {
@@ -541,7 +543,7 @@ describe('progress pickers', () => {
     const empty: FormProject = { ...blankProject() }
     const { dom } = bootPage(empty)
     const text = dom.window.document.body.textContent ?? ''
-    expect(text).toContain('还没有可选项')
+    expect(text).toContain('还没有可选的内容')
     expect(text).not.toContain('先在左边的计划里加上')
   })
 })
@@ -919,9 +921,9 @@ describe('the page shows what the project actually says', () => {
     expect(text.indexOf('客户已批 GPU')).toBeLessThan(text.indexOf('完成样本测试'))
   })
 
-  it('shows the snapshot strip with real numbers, not just a title', () => {
+  it('shows the snapshot strip on a supplement form', () => {
     const dom = new JSDOM(
-      buildFormHtml({ mode: 'fill', intent: 'progress', projects: [projectForForm(withHistory())], now: new Date('2026-11-20T00:00:00Z') }),
+      buildFormHtml({ mode: 'fill', intent: 'supplement', projects: [projectForForm(withHistory())], now: new Date('2026-11-20T00:00:00Z') }),
       { runScripts: 'dangerously', url: 'https://local.invalid/form.html' },
     )
     const doc = dom.window.document
@@ -929,6 +931,19 @@ describe('the page shows what the project actually says', () => {
     const text = doc.querySelector('.snapshot')?.textContent ?? ''
     expect(text).toContain('Gate 0 五必填')
     expect(text).toContain('2 轮')
+  })
+
+  it('keeps a single progress receipt free of the snapshot strip', () => {
+    // The receipt is one screen of work. Five fact cells push the fields down
+    // and repeat what the banner already says, so they are deliberately absent.
+    const dom = new JSDOM(
+      buildFormHtml({ mode: 'fill', intent: 'progress', projects: [projectForForm(withHistory())], now: new Date('2026-11-20T00:00:00Z') }),
+      { runScripts: 'dangerously', url: 'https://local.invalid/form.html' },
+    )
+    const doc = dom.window.document
+    expect(doc.querySelector('.snapshot')).toBeNull()
+    // The history IS the context a receipt needs, so it stays.
+    expect(doc.querySelector('.hist-list')).toBeTruthy()
   })
 
   it('renders the G0 answers as context once G0 is a past stage', () => {
@@ -1051,5 +1066,100 @@ describe('a change set diffs against the values it was generated with', () => {
     // scope and Gate 0 is not.)
     const change = projectToChangeSet(seeded(), 'supplement')
     expect(change.plan.customer_pain).toBe('原痛点')
+  })
+})
+
+/**
+ * The form must never answer for the colleague.
+ *
+ * A regression in 0.12.0 dropped the "— 未填 —" option from every editable
+ * select. The browser then selects option[0], so an untouched form submitted
+ * 类型=内部Review, 这一次什么变了=阶段推进, 完成度=0%, 客户认可度=认可,
+ * G3-1=可证明, G3-2=已确认 — and on the new-project form, G0 评审结论=通过.
+ * Those are audit verdicts. The form was signing them.
+ */
+describe('an untouched form submits nothing', () => {
+  function boot(intent: 'new' | 'supplement' | 'progress'): JSDOM {
+    return new JSDOM(
+      buildFormHtml({
+        mode: intent === 'new' ? 'blank' : 'fill',
+        intent,
+        projects: intent === 'new' ? [] : [projectForForm({ ...RECORD, stage: 'G3-结果验证' })],
+        now: new Date('2026-11-20T00:00:00Z'),
+      }),
+      { runScripts: 'dangerously', url: 'https://local.invalid/form.html' },
+    )
+  }
+
+  it('gives every editable select an explicit empty choice', () => {
+    for (const intent of ['new', 'supplement', 'progress'] as const) {
+      const doc = boot(intent).window.document
+      for (const select of [...doc.querySelectorAll('select[data-path]')] as HTMLSelectElement[]) {
+        // Locked selects show the ledger's value; editable ones must not default.
+        if (select.disabled) continue
+        const values = [...select.options].map((option) => option.value)
+        expect(values, `${intent} ${select.getAttribute('data-path')}`).toContain('')
+        expect(select.value, `${intent} ${select.getAttribute('data-path')}`).toBe('')
+      }
+    }
+  })
+
+  it('never offers the review verdicts to the person filling the form', () => {
+    // 评审结论 / 评审人 / 评审日期 / G3-1 / G3-2 / 客户认可度 are verdicts that
+    // DSH derives and Super Agent audits — not observations a colleague reports.
+    for (const intent of ['new', 'supplement', 'progress'] as const) {
+      const doc = boot(intent).window.document
+      for (const path of ['gate0.conclusion', 'gate0.reviewer', 'gate0.reviewed_at',
+        'progress.gate3_1', 'progress.gate3_2', 'progress.customer.recognition']) {
+        expect(doc.querySelector(`[data-path="${path}"]`), `${intent} exposes ${path}`).toBeNull()
+      }
+    }
+  })
+})
+
+describe('a new project does not have to report progress', () => {
+  const boot = (): JSDOM => new JSDOM(
+    buildFormHtml({ mode: 'blank', intent: 'new', projects: [], now: new Date('2026-11-20T00:00:00Z') }),
+    { runScripts: 'dangerously', url: 'https://local.invalid/form.html' },
+  )
+
+  it('keeps the first round behind a collapsed optional block', () => {
+    const doc = boot().window.document
+    const optional = doc.querySelector('details.optional-block')
+    expect(optional).toBeTruthy()
+    // Collapsed by default: it must not read as another required section.
+    expect((optional as HTMLDetailsElement).open).toBe(false)
+    expect(optional?.textContent).toContain('不填也能提交')
+  })
+
+  it('does not block the download on progress fields', () => {
+    // The progress block is offered, but its fields are not required for `new`.
+    // Reading the resolved scope is the honest check: the validator keys off it.
+    expect(resolveSections('new', 'G0-立项').editable).not.toContain('progress')
+  })
+
+  it('still sends an optional round when the colleague did fill one', () => {
+    const project = blankProject()
+    project.pocId = 'POC-900'
+    project.name = '测试项目'
+    project.owner = '张三'
+    project.techOwner = '李工'
+    project.progress.date = '2026-11-20'
+    project.progress.change = '证据补充'
+    project.progress.actual = '已和客户开第一次会'
+    project.progress.next.goal = '约第二次会'
+    // `new` now includes progress in its change scope so an optional round is
+    // not silently dropped.
+    const change = projectToChangeSet(project, 'new')
+    expect(change.progress).toHaveLength(1)
+    expect(change.progress[0]?.actual).toBe('已和客户开第一次会')
+  })
+
+  it('sends no round when the optional block was left alone', () => {
+    const project = blankProject()
+    project.pocId = 'POC-901'
+    project.name = '测试项目'
+    const change = projectToChangeSet(project, 'new')
+    expect(change.progress).toEqual([])
   })
 })

@@ -27,6 +27,7 @@ import {
   text,
 } from './gap.js'
 import type { ScanOptions } from './gap.js'
+import { roundActual, roundEvidence, structuredLines } from './progress.js'
 import { parseRules } from './rules.js'
 import { parseHealthConfig, parseSignals } from './signals.js'
 import type { RulesBundle } from './rules.js'
@@ -184,7 +185,7 @@ export class PocStore {
         source: rules.source,
         rulesVersion: rules.rulesVersion,
         schemaVersion: schemaVersionOf(records),
-        schemaCurrent: records.some((record) => text(record.schema_version) === '3.1'),
+        schemaCurrent: records.length > 0 && records.every((record) => ['3.1', '3.2'].includes(text(record.schema_version))),
         healthSource: health.source,
       },
       warnings: [...warnings, ...rules.warnings, ...health.warnings, ...signals.warnings],
@@ -274,9 +275,12 @@ export class PocStore {
         goal: text(entry?.goal),
         scenarioIds: (entry?.scenario_ids ?? []).map(text).filter((item) => item !== ''),
         criteriaIds: (entry?.criteria_ids ?? []).map(text).filter((item) => item !== ''),
-        actual: text(entry?.actual),
+        actual: entry ? roundActual(entry) : '',
+        ...(structuredLines(entry) ? { lines: structuredLines(entry)! } : {}),
+        ...(Array.isArray(entry?.next_plans) ? { nextPlans: entry.next_plans } : {}),
+        ...(Array.isArray(entry?.stage_notes) ? { stageNotes: entry.stage_notes } : {}),
         completion: text(entry?.completion),
-        evidence: (entry?.evidence ?? []).map((item) => ({
+        evidence: roundEvidence(entry).map((item) => ({
           title: text(item?.title),
           link: text(item?.link),
           type: text(item?.type),
@@ -352,7 +356,7 @@ function progressSummary(poc: PocRecord): string {
   const parts: string[] = []
   const type = text(last.type)
   if (type !== '') parts.push(type)
-  const actual = text(last.actual)
+  const actual = roundActual(last)
   if (actual !== '') parts.push(actual.replace(/\s+/g, ' ').slice(0, 80))
   const completion = text(last.completion)
   if (completion !== '') parts.push(completion)

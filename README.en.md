@@ -21,7 +21,7 @@ Work Dashboard (plugin)
     ├── Project detail   stage-aware skeleton: basic info / worklist, then the blocks the current gate needs
     ├── Risk board       severity swimlanes + a distribution figure
     ├── Global timeline  grouped by month + a monthly distribution + the silent projects
-    └── Export form      a self-contained v3 collection form whose YAML can be committed as-is
+    └── Export form      offline worksheets for new projects and plan-based progress reports
 ```
 
 ## Three bundled skills
@@ -33,7 +33,7 @@ install items and they do not version separately:
 |---|---|---|
 | `poc-ledger` | Reads and analyses the v3 ledger: progress, stage, the twelve gap rules | "how is POC X doing", "which projects are stuck" |
 | `poc-export` | Generates a self-contained HTML form for colleagues without a GitHub account | "export a form", "have someone fill in this project's progress" |
-| `poc-submit` | Validates the colleague's `.json`, merges it into the v3 YAML, opens a Draft PR | "submit this file", "open a PR for me" |
+| `poc-submit` | Checks returned HTML/JSON and prepares a reviewable ledger 3.2 change | "submit this file", "open a PR for me" |
 
 **Why bundle them**: these skills describe the same fields the dashboard reads. They
 used to be installed separately into the user's skill directory, and when the data
@@ -115,7 +115,7 @@ Grouped by **rule** rather than flattened: twelve rules across twenty-three proj
 
 ### Collection form
 
-The **Export form** button in the header generates a self-contained HTML file for the projects the current filters show: double-click to fill in, drafts autosave locally, the gap rules' counts (2–3 criteria, 3–5 scenarios, at most 3 risks) are checked live, and it downloads real YAML — one file per project. Selecting nothing produces a blank new-project form.
+The **Export form** button offers **New project** and **Record progress**. The latter shows the last appended round's plan, lets colleagues report planned and unplanned work, and records the next plan. Share the completed HTML receipt, not the empty form. The submission skill validates it and prepares a candidate; it does not push to the ledger. Reading historical 3.1 entries is supported, but accepting the new receipts requires ledger 3.2.
 
 The generated YAML is the v3 shape and reads back through this plugin's own parser; the form only asks for v3 fields (the five G0 prerequisites, the plan, and one appended progress entry), unlike the v1 generator it replaces.
 

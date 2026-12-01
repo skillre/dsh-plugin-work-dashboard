@@ -24,6 +24,7 @@
  * trustworthy.
  */
 
+import { scenarioRoundViews } from '../progress.js'
 import { useState } from 'react'
 import type { ReactNode } from 'react'
 import type { DimensionKey, Gate0CheckItem, ProgressView, ProjectDetail } from '../types.js'
@@ -281,11 +282,20 @@ function ProgressItem({ entry, index, t, locale, detail }: { entry: ProgressView
             </span>
           )}
         </header>
-        {entry.actual === '' ? (
-          <p className="prog-actual-line" data-empty="true">{t('emptyField')}</p>
-        ) : (
-          <p className="prog-actual-line">{entry.actual}</p>
-        )}
+        {entry.lines === undefined
+          ? <p className="prog-actual-line" data-empty={entry.actual === ''}>{entry.actual || t('emptyField')}</p>
+          : <>
+              {entry.lines.map((line, itemIndex) => (
+                <div className="dt-round-line" key={line.plan_id ?? itemIndex}>
+                  <strong>{line.title}</strong> · {line.status}
+                  <p className="prose">{line.actual}</p>
+                  {line.customer?.feedback ? <p className="prose">{t('dtScenarioCustomer')}：{line.customer.feedback}</p> : null}
+                  {line.evidence?.length ? <p className="prose">{t('dtScenarioEvidence')}：{line.evidence.map((e) => e.title).filter(Boolean).join(' · ')}</p> : null}
+                </div>
+              ))}
+              {entry.stageNotes?.map((note) => <p className="dt-round-line prose" key={note.stage}>{note.stage} · {note.text}</p>)}
+            </>}
+
         {entry.scenarioIds.length === 0 ? null : (
           <div className="chip-row prog-scope-row">
             {entry.scenarioIds.map((id, itemIndex) => {
@@ -406,8 +416,7 @@ function ScenarioDetail({ detail, scenarioId, t }: { detail: ProjectDetail; scen
   // Newest first, matching the timeline: the reader wants the current state of
   // this scenario, not its history.
   const entries = detail.progress
-    .filter((entry) => entry.scenarioIds.includes(scenarioId))
-    .slice()
+    .flatMap((entry) => scenarioRoundViews(entry, scenarioId))
     .sort((left, right) => (right.date === left.date ? (right.seq ?? 0) - (left.seq ?? 0) : right.date.localeCompare(left.date)))
 
   const evidence = entries.flatMap((entry) => entry.evidence.map((item) => ({ ...item, date: entry.date })))
@@ -446,7 +455,7 @@ function ScenarioDetail({ detail, scenarioId, t }: { detail: ProjectDetail; scen
                 <span className="sd-evidence-type">{item.type === '' ? t('dtUnset') : item.type}</span>
                 <span className="sd-evidence-title">{item.title === '' ? t('emptyField') : item.title}</span>
                 <span className="sd-evidence-date">{item.date}</span>
-                {item.link === '' ? null : (
+                {!/^(https?):\/\//i.test(item.link) ? null : (
                   <a className="sd-evidence-link" href={item.link} target="_blank" rel="noreferrer noopener">{t('dtPlanScenarioDetail')}</a>
                 )}
               </li>
@@ -504,8 +513,8 @@ function ScenarioDetail({ detail, scenarioId, t }: { detail: ProjectDetail; scen
           <Blank text={t('dtScenarioLinkedNone')} />
         ) : (
           <ul className="sd-linked">
-            {entries.map((entry) => (
-              <li key={entry.seq ?? entry.date} className="sd-linked-row">
+            {entries.map((entry, itemIndex) => (
+              <li key={`${entry.seq ?? entry.date}:${itemIndex}`} className="sd-linked-row">
                 <span className="sd-linked-date">{entry.date}</span>
                 <span className="sd-linked-seq">#{entry.seq ?? '—'}</span>
                 <span className="sd-linked-change">{entry.change === '' ? t('dtUnset') : entry.change}</span>
@@ -769,7 +778,9 @@ function RiskPanel({ detail, t }: { detail: ProjectDetail; t: Translate }): JSX.
  */
 function NextActionsPanel({ detail, t }: { detail: ProjectDetail; t: Translate }): JSX.Element {
   const outcome = detail.outcome
-  const newestNext = detail.progress.find((entry) => entry.next.goal !== '' || entry.next.owner !== '' || entry.next.deadline !== '')
+  // The latest appended round is authoritative, including an explicit empty list.
+  const latest = detail.progress.at(-1)
+  const plans = latest?.nextPlans ?? (latest && (latest.next.goal || latest.next.owner || latest.next.deadline) ? [latest.next] : [])
   const rows: Array<{ goal: string; owner: string; deadline: string; status: string; tone: string }> = []
   if (outcome.milestone !== '' || outcome.businessOwner !== '' || outcome.businessDeadline !== '') {
     rows.push({
@@ -780,17 +791,7 @@ function NextActionsPanel({ detail, t }: { detail: ProjectDetail; t: Translate }
       tone: outcome.businessStatus === '已进入下一里程碑' ? 'green' : outcome.businessStatus === '' ? 'slate' : 'amber',
     })
   }
-  if (newestNext !== undefined) {
-    // The entry's own next step is a plan, not a tracked milestone: say so rather
-    // than smuggling the entry's date into a status column.
-    rows.push({
-      goal: newestNext.next.goal,
-      owner: newestNext.next.owner,
-      deadline: newestNext.next.deadline,
-      status: t('dtStatusNotStarted'),
-      tone: 'slate',
-    })
-  }
+  for (const plan of plans) rows.push({ ...plan, status: t('dtStatusNotStarted'), tone: 'slate' })
   return (
     <Section title={t('dtNextActionsTitle')} kicker={t('dtNextActionsKicker')}>
       {rows.length === 0 ? (
