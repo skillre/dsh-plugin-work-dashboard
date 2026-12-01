@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { JSDOM } from 'jsdom'
 import YAML from 'yaml'
-import { buildReportHtml } from '../src/report-form.js'
+import { buildReportHtml, reportFileNames } from '../src/report-form.js'
 import { previousPlans, projectBase, readReport } from '../src/report-contract.js'
 import { prepareReport } from '../src/report-import.js'
 import { scanGaps } from '../src/gap.js'
@@ -37,6 +37,7 @@ const decode = (value: unknown) => readReport(JSON.stringify(value))
 function boot(html: string) {
   const errors: string[] = []
   const blobs: Blob[] = []
+  const downloads: Array<{ name: string; href: string }> = []
   const dom = new JSDOM(html, {
     runScripts: 'dangerously', url: 'https://form.test/poc.html',
     beforeParse(win) {
@@ -45,7 +46,7 @@ function boot(html: string) {
       window.Blob = Blob
       window.URL.createObjectURL = (blob: Blob) => { blobs.push(blob); return 'blob:https://form.test/receipt' }
       window.URL.revokeObjectURL = () => {}
-      window.HTMLAnchorElement.prototype.click = () => {}
+      window.HTMLAnchorElement.prototype.click = function () { downloads.push({ name: this.download, href: this.href }) }
       win.scrollTo = () => {}
     },
   })
@@ -62,7 +63,7 @@ function boot(html: string) {
     el.dispatchEvent(new win.Event('input', { bubbles: true }))
     el.dispatchEvent(new win.Event('change', { bubbles: true }))
   }
-  return { doc, node, fill, blobs, errors, close: () => win.close() }
+  return { doc, node, fill, blobs, downloads, errors, close: () => win.close() }
 }
 
 function scriptInput(html: string): Record<string, unknown> {
@@ -129,8 +130,31 @@ describe('POC 3.2 append and read contract', () => {
   })
 })
 
-describe('real standalone form script ↔ inert receipt ↔ import', () => {
-  it('reconciles carry-over, adds unplanned work, writes a candidate, carries a new plan', async () => {
+describe('one form file per project', () => {
+  it('names each file 项目名称_负责人 and keeps duplicates apart', () => {
+    const date = new Date('2026-12-02T02:00:00Z')
+    const names = reportFileNames('progress', [
+      { name: '人保财险SDL安全测试', owner: '苑炳轩', pocId: 'POC-001' },
+      { name: '人保财险SDL安全测试', owner: '苑炳轩', pocId: 'POC-002' },
+      { name: '含 / 非法:字符 的项目', owner: '', pocId: 'POC-003' },
+    ], date)
+    expect(names).toEqual([
+      '人保财险SDL安全测试_苑炳轩_记录进展_2026-12-02.html',
+      '人保财险SDL安全测试_苑炳轩_记录进展_2026-12-02_2.html',
+      '含 非法 字符 的项目_未填负责人_记录进展_2026-12-02.html',
+    ])
+    expect(reportFileNames('new', [], date)).toEqual(['新建项目_2026-12-02.html'])
+    for (const name of names) expect(name).not.toMatch(/[\\/:*?"<>|]/)
+  })
+
+  it('warns instead of merging when a closed project is selected', () => {
+    expect(() => buildReportHtml('progress', [{ ...seed, status: '已关闭' }], new Date('2026-12-02T02:00:00Z')))
+      .toThrow(/已结束/)
+  })
+})
+
+describe('real standalone form script ↔ saved form file ↔ import', () => {
+  it('saves answers back into the form, then imports them and carries the next plan', async () => {
     const t = boot(buildReportHtml('progress', [seed], now))
     try {
       expect(t.errors).toEqual([])
@@ -154,30 +178,46 @@ describe('real standalone form script ↔ inert receipt ↔ import', () => {
       t.fill('[data-role="plan-goal"]', '甲'.repeat(501))
       t.fill('[data-role="plan-owner"]', '责任人')
       t.fill('[data-role="plan-deadline"]', '2026-12-12')
-      t.node('[data-act="export"]').click()
+      t.node('[data-act="save"]').click()
       expect(t.blobs).toHaveLength(0)
       expect(t.doc.body.textContent).toContain('目标不能超过 500 字')
       t.fill('[data-role="plan-goal"]', '下次就照这条做')
-      t.node('[data-act="export"]').click()
+      t.node('[data-act="save"]').click()
       expect(t.errors).toEqual([])
       expect(t.blobs).toHaveLength(1)
-      const receipt = await t.blobs[0]!.text()
-      const parsed = readReport(receipt)
+      const saved = await t.blobs[0]!.text()
+      const parsed = readReport(saved)
       expect(parsed).toMatchObject({ intent: 'progress', changes: [{ round: { lines: [{ plan_id: seedId, actual: expect.stringContaining('</script>') }, { title: '计划外培训' }] } }] })
       const next = YAML.parse(prepareReport(parsed, loaded())[0]!.yaml!)
       expect(previousPlans(next).map((plan) => plan.goal)).toEqual(['下次就照这条做'])
-      expect(receipt.match(/<script\b/gi)).toHaveLength(1)
+      // The saved file is the form again: it carries its own answers, so it can
+      // be re-opened and corrected, and it still carries the inert report block.
+      expect(saved).toContain('id="poc-form-script"')
+      const savedDom = new JSDOM(saved)
+      try {
+        expect(savedDom.window.document.querySelectorAll('#poc-return-data')).toHaveLength(1)
+        expect(savedDom.window.document.querySelectorAll('#poc-report-input')).toHaveLength(1)
+      } finally { savedDom.window.close() }
+      expect(t.downloads[0]!.name).toBe('测试项目_示例负责人_记录进展_2026-12-02.html')
+      const reopened = boot(saved)
+      try {
+        expect(reopened.errors).toEqual([])
+        expect(reopened.doc.querySelector('.rp-item')).toBeTruthy()
+        expect(reopened.node<HTMLTextAreaElement>('[data-role="line-actual"]').value).toContain('</script>')
+        expect(reopened.node<HTMLInputElement>('[data-role="plan-goal"]').value).toBe('下次就照这条做')
+      } finally { reopened.close() }
     } finally { t.close() }
   })
 
-  it('actually downloads a new-project receipt without any first round', async () => {
+  it('saves a new-project form without any first round', async () => {
     const t = boot(buildReportHtml('new', [], now))
     try {
       for (const [name, value] of Object.entries({ pocId: poc, name: '测试立项', owner: '甲', company: '示例单位' })) t.fill(`[data-role="identity"][data-field="${name}"]`, value)
       for (const name of ['whyCustomer', 'whyUs', 'decisionChain', 'postPocDecision', 'techOwner']) t.fill(`[data-role="gate0"][data-field="${name}"]`, '立项事实')
-      t.node('[data-act="export"]').click()
+      t.node('[data-act="save"]').click()
       expect(t.errors).toEqual([])
       expect(t.blobs).toHaveLength(1)
+      expect(t.downloads[0]!.name).toBe('测试立项_甲_新建项目_2026-12-02.html')
       const report = readReport(await t.blobs[0]!.text())
       expect(report.changes[0]).not.toHaveProperty('round')
       expect(YAML.parse(prepareReport(report, new Map())[0]!.yaml!).progress).toEqual([])

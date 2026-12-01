@@ -398,11 +398,10 @@ function makeApi(options: {
     async exportForm(mode: string, pocIds: readonly string[], intent?: string) {
       // The dialog decides the mode from the intent, so the test observes both.
       api.lastExport = { mode, pocIds: [...pocIds], ...(intent === undefined ? {} : { intent }) }
-      return {
-        html: '<!DOCTYPE html><html><body>form</body></html>',
-        fileName: mode === 'blank' ? 'blank.html' : `form-${pocIds.length}.html`,
-        projectCount: pocIds.length,
-      }
+      const files = mode === 'blank'
+        ? [{ html: '<html></html>', fileName: '新建项目_2026-12-01.html', projectCount: 0, pocId: null }]
+        : pocIds.map((pocId) => ({ html: '<html></html>', fileName: `${pocId}.html`, projectCount: 1, pocId }))
+      return { files, fileCount: files.length, projectCount: pocIds.length }
     },
   }
   return api as unknown as ClientApi & { refreshCalls: number; lastExport?: { mode: string; pocIds: string[]; intent?: string } }
@@ -740,7 +739,7 @@ describe('export form', () => {
     const rows = dialog.querySelectorAll('.export-row')
     expect(rows).toHaveLength(3)
     expect([...rows].every((row) => row.getAttribute('data-selected') === 'false')).toBe(true)
-    expect(screen.getByRole('button', { name: '生成并下载' })).toHaveProperty('disabled', true)
+    expect(screen.getByRole('button', { name: '生成表单文件' })).toHaveProperty('disabled', true)
   })
 
   it('asks the Host for a fill form covering the selection', async () => {
@@ -751,7 +750,7 @@ describe('export form', () => {
     // Check exactly one row. The other two must not appear in the request.
     const first = dialog.querySelector('.export-row-signature') ?? dialog.querySelectorAll('.export-row input')[0]
     fireEvent.click(first as HTMLElement)
-    fireEvent.click(screen.getByRole('button', { name: '生成并下载' }))
+    fireEvent.click(screen.getByRole('button', { name: '生成表单文件' }))
     await waitFor(() => expect(api.lastExport).toBeDefined())
     expect(api.lastExport?.mode).toBe('fill')
     expect(api.lastExport?.pocIds).toHaveLength(1)
@@ -764,8 +763,28 @@ describe('export form', () => {
     fireEvent.click(screen.getByRole('button', { name: '全选' }))
     const filters = screen.getByRole('group', { name: '按阶段筛选' })
     fireEvent.click(within(filters).getByRole('button', { name: /^G2/ }))
-    fireEvent.click(screen.getByRole('button', { name: '生成并下载' }))
+    fireEvent.click(screen.getByRole('button', { name: '生成表单文件' }))
     await waitFor(() => expect(api.lastExport?.pocIds).toEqual(['POC-2026-001']))
+  })
+
+  it('downloads one file per selected project', async () => {
+    const api = makeApi()
+    await renderPage(api)
+    fireEvent.click(screen.getByRole('button', { name: '导出表单' }))
+    const names: string[] = []
+    const originalClick = HTMLAnchorElement.prototype.click
+    HTMLAnchorElement.prototype.click = function capture(this: HTMLAnchorElement) {
+      if (this.download !== '') names.push(this.download)
+    }
+    try {
+      fireEvent.click(screen.getByRole('button', { name: '全选' }))
+      fireEvent.click(screen.getByRole('button', { name: '生成表单文件' }))
+      await waitFor(() => expect(names).toHaveLength(3), { timeout: 3000 })
+    } finally {
+      HTMLAnchorElement.prototype.click = originalClick
+    }
+    expect([...names].sort()).toEqual(['POC-2026-001.html', 'POC-2026-002.html', 'POC-2026-003.html'])
+    expect(new Set(names).size).toBe(3)
   })
 
   it('asks for a blank form when the new-project intent is chosen', async () => {
@@ -776,7 +795,7 @@ describe('export form', () => {
     await renderPage(api)
     fireEvent.click(screen.getByRole('button', { name: '导出表单' }))
     fireEvent.click(screen.getByRole('button', { name: /新建项目/ }))
-    fireEvent.click(screen.getByRole('button', { name: '生成并下载' }))
+    fireEvent.click(screen.getByRole('button', { name: '生成表单文件' }))
     await waitFor(() => expect(api.lastExport).toBeDefined())
     expect(api.lastExport?.mode).toBe('blank')
     expect(api.lastExport?.pocIds).toEqual([])
@@ -789,7 +808,7 @@ describe('export form', () => {
     fireEvent.click(screen.getByRole('button', { name: '导出表单' }))
     fireEvent.click(screen.getByRole('button', { name: /记录进展/ }))
     fireEvent.click(screen.getByRole('button', { name: '全选' }))
-    fireEvent.click(screen.getByRole('button', { name: '生成并下载' }))
+    fireEvent.click(screen.getByRole('button', { name: '生成表单文件' }))
     await waitFor(() => expect(api.lastExport).toBeDefined())
     expect(api.lastExport?.intent).toBe('progress')
     expect(api.lastExport?.mode).toBe('fill')
@@ -800,7 +819,7 @@ describe('export form', () => {
     fireEvent.click(screen.getByRole('button', { name: '导出表单' }))
     expect(document.querySelector('.modal-wide')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: '全选' }))
-    fireEvent.click(screen.getByRole('button', { name: '生成并下载' }))
+    fireEvent.click(screen.getByRole('button', { name: '生成表单文件' }))
     await waitFor(() => expect(document.querySelector('.modal-wide')).toBeNull())
   })
 })

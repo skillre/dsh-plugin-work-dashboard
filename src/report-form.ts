@@ -34,11 +34,67 @@ export function buildReportHtml(intent: 'new' | 'progress', records: readonly Po
 <title>${title}</title><style>${REPORT_STYLE}</style></head><body>
 <main id="app" class="rp-app"></main><noscript>请下载文件，用启用了 JavaScript 的浏览器打开。无需联网。</noscript>
 <script type="application/json" id="poc-report-input">${scriptJSON({ intent, today: calendarDate(now), form_id: randomUUID(), projects, enums: REPORT_ENUMS })}</script>
-<script>${REPORT_PAGE_SCRIPT.replace(/<\/script/gi, '<\\/script')}</script>
+<script id="poc-form-script">${REPORT_PAGE_SCRIPT.replace(/<\/script/gi, '<\\/script')}</script>
 </body></html>`
 }
 
-export function reportFileName(intent: 'new' | 'progress', ids: readonly string[], now = new Date()): string {
-  const subject = intent === 'new' ? '新建项目' : ids.length === 1 && projectId.safeParse(ids[0]).success ? ids[0] : `${ids.length}个项目`
-  return `poc-${intent}-${subject}-${calendarDate(now)}.html`
+/**
+ * One part of a download name: readable, but never path-like.
+ *
+ * The file is forwarded over 企业微信 and re-opened on machines this code has
+ * never seen, so a `/`, a `:` or a leading `.` would make it unsaveable or
+ * hidden. Chinese characters are kept: the colleague recognises the project by
+ * name, not by `POC-001`.
+ */
+function fileNamePart(value: string, fallback: string): string {
+  const cleaned = value
+    .replace(/[\u0000-\u001f\u007f]/g, ' ')
+    .replace(/[\\/:*?"<>|]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .replace(/^\.+/, '')
+    .trim()
+    .slice(0, 32)
+  return cleaned === '' ? fallback : cleaned
+}
+
+/**
+ * The suggested download name for one form file.
+ *
+ * `项目名称_负责人` is the part the recipient reads in a chat list of files, so
+ * it comes first; the intent and the date make two exports of the same project
+ * distinguishable without opening either.
+ */
+export function reportFileName(
+  intent: 'new' | 'progress',
+  project: { name?: string; owner?: string; pocId?: string } | null,
+  now = new Date(),
+): string {
+  const date = calendarDate(now)
+  if (intent === 'new' || project === null) return `新建项目_${date}.html`
+  const name = fileNamePart(project.name ?? '', project.pocId ?? '未命名项目')
+  const owner = fileNamePart(project.owner ?? '', '未填负责人')
+  return `${name}_${owner}_记录进展_${date}.html`
+}
+
+/**
+ * One download name per project, made unique inside this batch.
+ *
+ * Two projects may legitimately share a name and an owner; without a suffix the
+ * second download would silently replace the first in the recipient's folder.
+ */
+export function reportFileNames(
+  intent: 'new' | 'progress',
+  projects: readonly { name?: string; owner?: string; pocId?: string }[],
+  now = new Date(),
+): string[] {
+  if (intent === 'new') return [reportFileName('new', null, now)]
+  const used = new Set<string>()
+  return projects.map((project) => {
+    const base = reportFileName('progress', project, now)
+    let name = base
+    for (let copy = 2; used.has(name); copy += 1) name = base.replace(/\.html$/, `_${copy}.html`)
+    used.add(name)
+    return name
+  })
 }

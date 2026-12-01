@@ -394,6 +394,8 @@ function reportPage(): void {
   var enums: any = {}
   var projectInputs: ProjectInput[] = []
   var bases: string[] = []
+  /** The parsed `poc-report-input` block, kept so a save can embed it again. */
+  var inputRaw: any = null
 
   var state: AppState = { active: 0, workspaces: [] }
   var app: any = null
@@ -709,7 +711,7 @@ function reportPage(): void {
       win.localStorage.setItem(storageKey, JSON.stringify(serializeState()))
     } catch (error) {
       storageOk = false
-      pushNotice('storage', '浏览器没有可用的本地存储，草稿无法自动保存；请填完后及时生成回传文件。', true)
+      pushNotice('storage', '浏览器没有可用的本地存储，草稿无法自动保存；请填完后及时点「保存」。', true)
     }
   }
 
@@ -868,6 +870,19 @@ function reportPage(): void {
     return true
   }
 
+  /** Apply the snapshot embedded in a saved form file (no localStorage needed). */
+  function loadSavedDraft(saved: any): boolean {
+    if (!saved || saved.v !== 1) return false
+    var workspaces = Array.isArray(saved.workspaces) ? saved.workspaces : []
+    if (workspaces.length !== state.workspaces.length) return false
+    for (var i = 0; i < workspaces.length; i += 1) {
+      restoreWorkspace(at(state.workspaces, i), at(workspaces, i))
+    }
+    var active = Number(saved.active)
+    if (Number.isInteger(active) && active >= 0 && active < state.workspaces.length) state.active = active
+    return true
+  }
+
   function resetDraft(): void {
     var confirmed = true
     if (typeof win.confirm === 'function') {
@@ -979,7 +994,7 @@ function reportPage(): void {
     title.id = 'rp-modal-title'
     setText(title, '还有项目没有填写')
     var body = el('p', '')
-    setText(body, '下面这些项目本次没有任何填写，不会包含在回传文件里。你可以返回补填，或确认跳过。')
+    setText(body, '下面这些项目本次没有任何填写，不会包含在保存的文件里。你可以返回补填，或确认跳过。')
     modalList = el('ul', 'rp-modal-list')
     var actions = el('div', 'rp-modal-actions')
     modalCancel = el('button', 'rp-btn')
@@ -2009,7 +2024,7 @@ function reportPage(): void {
     var details = el('details', 'rp-preview')
     details.id = 'rp-preview'
     var summary = el('summary', '')
-    setText(summary, '预览本次回传内容')
+    setText(summary, '预览保存后的内容')
     details.appendChild(summary)
     var body = el('div', 'rp-preview-body')
     body.id = 'rp-preview-body'
@@ -2081,7 +2096,7 @@ function reportPage(): void {
     var noteHeading = el('h3', '')
     setText(noteHeading, '怎么交回')
     var note = el('p', 'rp-preview-dim')
-    addText(note, '点「生成回传文件」下载一个只读 HTML，通过企业微信发给发起人。文件里的数据只用于 DSH 校验后合并，不会执行任何代码。')
+    addText(note, '点「保存」会把当前填写内容写进这份表单文件本身；通过企业微信把保存后的文件发给发起人即可。文件里的数据只用于 DSH 校验后合并，不会执行任何代码。')
     body.appendChild(noteHeading)
     body.appendChild(note)
   }
@@ -2101,18 +2116,12 @@ function reportPage(): void {
     preview.setAttribute('data-act', 'preview')
     setText(preview, '预览')
 
-    var json = el('button', 'rp-linkbtn')
-    json.type = 'button'
-    json.setAttribute('data-act', 'json')
-    setText(json, '下载 JSON（备用）')
-
     var primary = el('button', 'rp-btn rp-btn-primary')
     primary.type = 'button'
-    primary.setAttribute('data-act', 'export')
-    setText(primary, '生成回传文件')
+    primary.setAttribute('data-act', 'save')
+    setText(primary, '保存')
 
     actions.appendChild(preview)
-    actions.appendChild(json)
     actions.appendChild(primary)
     inner.appendChild(actions)
     bar.appendChild(inner)
@@ -2201,7 +2210,7 @@ function reportPage(): void {
     var ready = barMessage()
     if (justExported) {
       var ok = el('span', 'rp-ok')
-      setText(ok, '已生成回传文件；再次下载内容相同')
+      setText(ok, '已保存；把这份表单文件发回即可')
       node.appendChild(ok)
       return
     }
@@ -2217,7 +2226,7 @@ function reportPage(): void {
       return
     }
     var okNode = el('span', 'rp-ok')
-    setText(okNode, intent === 'new' ? '必填项已齐，可以生成回传文件（第一轮进展为选填）' : '可以生成回传文件')
+    setText(okNode, intent === 'new' ? '必填项已齐，可以保存（第一轮进展为选填）' : '可以保存')
     node.appendChild(okNode)
   }
 
@@ -2672,300 +2681,109 @@ function reportPage(): void {
     return css
   }
 
-  /** A tiny fallback so the receipt stays legible even if the page carried no stylesheet. */
-  var FALLBACK_RECEIPT_CSS = 'body{font-family:-apple-system,"PingFang SC",sans-serif;line-height:1.6;margin:0;padding:24px;background:#f5f7fb;color:#192638}.rp-rec-shell{max-width:820px;margin:0 auto}.rp-rec-card{background:#fff;border:1px solid #e6ebf2;border-radius:10px;padding:18px 20px;margin:14px 0}.rp-rec-pair{display:grid;grid-template-columns:132px 1fr;gap:12px;padding:6px 0;border-top:1px dashed #e6ebf2}.rp-rec-pair dt{color:#7a8aa0}.rp-rec-pair dd{margin:0;white-space:pre-wrap}.rp-rec-note{background:#eef3ff;padding:10px 14px;border-radius:8px;margin-bottom:14px}.rp-rec-lines{list-style:none;padding:0}.rp-rec-lines>li{background:#f7f9fc;padding:9px 11px;border-radius:8px;margin:8px 0}.rp-rec-status{font-size:12px;background:#eef;padding:1px 7px;border-radius:4px;margin-left:8px}.rp-rec-plans{list-style:none;padding:0}.rp-rec-more,.rp-rec-dim{color:#7a8aa0;font-size:12px}'
-
-  function rawFor(pocId: string): ProjectInput | null {
-    for (var i = 0; i < projectInputs.length; i += 1) {
-      if (at(projectInputs, i).pocId === pocId) return at(projectInputs, i)
-    }
-    return null
-  }
-
-  function scenarioNames(raw: ProjectInput | null, ids: string[]): string {
-    var names: string[] = []
-    for (var i = 0; i < ids.length; i += 1) {
-      var found = ''
-      if (raw) {
-        for (var j = 0; j < raw.scenarios.length; j += 1) {
-          if (at(raw.scenarios, j).id === at(ids, i)) {
-            found = at(raw.scenarios, j).name
-            break
-          }
-        }
-      }
-      names.push(found || at(ids, i))
-    }
-    return names.join('、')
-  }
-
-  function criteriaNames(raw: ProjectInput | null, ids: string[]): string {
-    var names: string[] = []
-    for (var i = 0; i < ids.length; i += 1) {
-      var found = ''
-      if (raw) {
-        for (var j = 0; j < raw.criteria.length; j += 1) {
-          if (at(raw.criteria, j).id === at(ids, i)) {
-            found = at(raw.criteria, j).name
-            break
-          }
-        }
-      }
-      names.push(found || at(ids, i))
-    }
-    return names.join('、')
-  }
-
-  function recPairs(pairs: any[]): string {
-    var out = ''
-    for (var i = 0; i < pairs.length; i += 1) {
-      var label = at(pairs, i)[0]
-      var value = at(pairs, i)[1]
-      if (value === null || value === undefined || txt(value) === '') continue
-      out += '<div class="rp-rec-pair"><dt>' + escapeHtml(label) + '</dt><dd>' + escapeHtml(value) + '</dd></div>'
-    }
-    if (out === '') return ''
-    return '<dl>' + out + '</dl>'
-  }
-
-  function recSection(title: string, pairs: any[]): string {
-    var body = recPairs(pairs)
-    if (body === '') return ''
-    return '<div class="rp-rec-sec"><h2>' + escapeHtml(title) + '</h2>' + body + '</div>'
-  }
-
-  function recRoundBlock(round: any, raw: ProjectInput | null, heading: string, isNew: boolean): string {
-    if (!round) return ''
-    var out = ''
-    out += '<div class="rp-rec-sec rp-rec-new"><h2>' + escapeHtml(heading) + '<span class="rp-rec-tag">新</span></h2>'
-    out += recPairs([
-      ['日期', round.date],
-      ['类型', round.type],
-      ['这一次什么变了', round.change],
-    ])
-    var lines = Array.isArray(round.lines) ? round.lines : []
-    if (lines.length) {
-      out += '<h3>本轮工作项</h3><ul class="rp-rec-lines">'
-      for (var i = 0; i < lines.length; i += 1) {
-        var line = at(lines, i)
-        out += '<li>'
-        out += '<div class="rp-rec-line-head"><span class="rp-rec-line-title">' + escapeHtml(line.title) + '</span>'
-        out += '<span class="rp-rec-status" data-status="' + escapeHtml(statusTone(txt(line.status))) + '">' + escapeHtml(line.status) + '</span></div>'
-        out += '<p class="rp-rec-actual">' + escapeHtml(line.actual) + '</p>'
-        var evidence = Array.isArray(line.evidence) ? line.evidence : []
-        if (evidence.length) {
-          var pieces: string[] = []
-          for (var e = 0; e < evidence.length; e += 1) {
-            var piece = txt(at(evidence, e).title)
-            if (txt(at(evidence, e).type) !== '') piece += '（' + txt(at(evidence, e).type) + '）'
-            if (txt(at(evidence, e).link) !== '') piece += ' · ' + txt(at(evidence, e).link)
-            pieces.push(piece)
-          }
-          out += '<p class="rp-rec-more">证据：' + escapeHtml(pieces.join('；')) + '</p>'
-        }
-        var customer: any = line.customer || {}
-        var customerBits: string[] = []
-        if (txt(customer.synced_with) !== '') customerBits.push('同步对象：' + txt(customer.synced_with))
-        if (txt(customer.feedback) !== '') customerBits.push('客户反馈：' + txt(customer.feedback))
-        if (customerBits.length) out += '<p class="rp-rec-more">' + escapeHtml(customerBits.join('；')) + '</p>'
-        var refBits: string[] = []
-        if (Array.isArray(line.scenario_ids) && line.scenario_ids.length) refBits.push('场景：' + scenarioNames(raw, line.scenario_ids))
-        if (Array.isArray(line.criteria_ids) && line.criteria_ids.length) refBits.push('指标：' + criteriaNames(raw, line.criteria_ids))
-        if (txt(line.completion) !== '') refBits.push('完成度：' + txt(line.completion))
-        if (refBits.length) out += '<p class="rp-rec-more">' + escapeHtml(refBits.join(' · ')) + '</p>'
-        out += '</li>'
-      }
-      out += '</ul>'
-    } else if (txt(round.change) === '无实质进展') {
-      out += '<p class="rp-rec-dim">本轮已明确：没有实质进展。</p>'
-    } else {
-      out += '<p class="rp-rec-dim">本轮只登记了下一步计划，没有逐项反馈的工作项。</p>'
-    }
-    var plans = Array.isArray(round.next_plans) ? round.next_plans : []
-    out += '<h3>下一步计划</h3>'
-    if (plans.length) {
-      out += '<ul class="rp-rec-plans">'
-      for (var p = 0; p < plans.length; p += 1) {
-        var plan = at(plans, p)
-        var meta: string[] = []
-        if (txt(plan.owner) !== '') meta.push(txt(plan.owner))
-        if (txt(plan.deadline) !== '') meta.push('截止 ' + txt(plan.deadline))
-        out += '<li>' + escapeHtml(plan.goal)
-        if (meta.length) out += '<span>' + escapeHtml(meta.join(' · ')) + '</span>'
-        out += '</li>'
-      }
-      out += '</ul>'
-    } else {
-      out += '<p class="rp-rec-dim">已明确：暂无下一步计划。</p>'
-    }
-    var notes = Array.isArray(round.stage_notes) ? round.stage_notes : []
-    if (notes.length) {
-      out += '<h3>其他阶段的补充事实</h3>' + recPairs(stageNotePairs(notes))
-    }
-    out += '</div>'
-    return out
-  }
-
-  function stageNotePairs(notes: any[]): any[] {
-    var pairs: any[] = []
-    for (var i = 0; i < notes.length; i += 1) {
-      var note = at(notes, i)
-      pairs.push([at(STAGE_LABELS, txt(note.stage)) || txt(note.stage), note.text])
-    }
-    return pairs
-  }
-
-  function receiptChangeCard(change: any): string {
-    var raw = rawFor(txt(change.poc_id))
-    var identity = change.identity || null
-    var title = identity ? (txt(identity.name) || txt(change.poc_id)) : raw ? (raw.name || raw.pocId) : txt(change.poc_id)
-    var metaBits: string[] = [txt(change.poc_id)]
-    if (identity) {
-      if (txt(identity.company) !== '') metaBits.push(txt(identity.company))
-      if (txt(identity.system) !== '') metaBits.push(txt(identity.system))
-      if (txt(identity.owner) !== '') metaBits.push('负责人 ' + txt(identity.owner))
-    } else if (raw) {
-      if (raw.company !== '') metaBits.push(raw.company)
-      if (raw.stage !== '') metaBits.push(raw.stage)
-      if (raw.status !== '') metaBits.push(raw.status)
-      if (raw.owner !== '') metaBits.push('负责人 ' + raw.owner)
-    }
-    var out = '<article class="rp-rec-card">'
-    out += '<header class="rp-rec-head"><h1>' + escapeHtml(title) + '</h1>'
-    out += '<div class="rp-rec-meta">' + escapeHtml(metaBits.filter(function (v: string) { return v !== '' }).join(' · ')) + '</div></header>'
-
-    if (identity) {
-      out += recSection('项目身份', [
-        ['项目名称', identity.name],
-        ['负责人（我方）', identity.owner],
-        ['体系', identity.system],
-        ['客户公司', identity.company],
-        ['部门', identity.department],
-        ['销售', identity.sales],
-        ['预计金额（万元）', identity.amount_wan],
-        ['项目类型', identity.poc_type],
-        ['客户技术责任人', identity.tech_owner],
-        ['客户业务决策人', identity.exec_sponsor],
-      ])
-      var gate0 = change.gate0 || {}
-      out += recSection('Gate 0 · 值不值得做', [
-        ['客户为什么要测', gate0.why_customer],
-        ['我们为什么测', gate0.why_us],
-        ['项目流程 / 决策链', gate0.decision_chain],
-        ['测完之后客户会做什么决定', gate0.post_poc_decision],
-        ['主要竞争对手', gate0.competitor],
-      ])
-      if (change.round) {
-        out += recRoundBlock(change.round, raw, '第一轮进展', true)
-      } else {
-        out += '<p class="rp-rec-dim">本次为新建登记，未填写第一轮进展。</p>'
-      }
-      if (!change.round && Array.isArray(change.stage_notes) && change.stage_notes.length) {
-        out += '<div class="rp-rec-sec"><h2>其他阶段的补充事实</h2>' + recPairs(stageNotePairs(change.stage_notes)) + '</div>'
-      }
-    } else {
-      if (change.round) {
-        out += recRoundBlock(change.round, raw, '本轮事实', false)
-      }
-      if (Array.isArray(change.stage_notes) && change.stage_notes.length) {
-        out += '<div class="rp-rec-sec"><h2>其他阶段的补充事实</h2>' + recPairs(stageNotePairs(change.stage_notes)) + '</div>'
-      }
-    }
-    out += '</article>'
-    return out
-  }
-
-  /**
-   * The closing script tag for the receipt's inert JSON block.
-   *
-   * Built from a char code on purpose: bundlers constant-fold adjacent string
-   * literals, which would produce a literal closing script tag in THIS script and make
-   * the Host's own script element terminate early. Splitting it at runtime keeps
-   * the source of the embedded page safe no matter how the module is bundled.
-   */
-  var CLOSE_SCRIPT_TAG = '<' + String.fromCharCode(47) + 'script>'
-
-  function buildReceiptHtml(payload: any, included: WorkspaceState[], skipped: WorkspaceState[]): string {
-    var css = collectCss()
-    if (trim(css) === '') css = FALLBACK_RECEIPT_CSS
-    var intentLabel = intent === 'new' ? '新建项目' : '记录进展'
-    var cards = ''
-    for (var i = 0; i < payload.changes.length; i += 1) cards += receiptChangeCard(at(payload.changes, i))
-    var skippedNote = ''
-    if (skipped.length) {
-      var names: string[] = []
-      for (var s = 0; s < skipped.length; s += 1) {
-        var ws = at(skipped, s)
-        var name = ws.input ? (ws.input.name || ws.input.pocId) : '未命名项目'
-        names.push(name)
-      }
-      skippedNote = '<p class="rp-rec-skip">本次未填写、未包含的项目：' + escapeHtml(names.join('、')) + '。</p>'
-    }
-    var json = scriptSafe(JSON.stringify(payload))
-    var parts: string[] = []
-    parts.push('<!DOCTYPE html>')
-    parts.push('<html lang="zh-CN">')
-    parts.push('<head>')
-    parts.push('<meta charset="UTF-8">')
-    parts.push('<meta name="viewport" content="width=device-width, initial-scale=1">')
-    parts.push('<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'; base-uri \'none\'">')
-    parts.push('<title>' + escapeHtml('POC 回传 · ' + intentLabel) + '</title>')
-    parts.push('<style>' + css + '</style>')
-    parts.push('</head>')
-    parts.push('<body class="rp-rec-body">')
-    parts.push('<div class="rp-rec-shell">')
-    parts.push('<div class="rp-rec-note">这是组员填写的 POC 回传文件，内容只读。把整个文件（或附带的 .json）通过企业微信发给发起人，由 DSH 校验后合并进台账；文件里的数据只用于读取，不会执行任何代码。</div>')
-    parts.push('<div class="rp-rec-bar"><span>' + escapeHtml(intentLabel + ' · ' + payload.changes.length + ' 个项目') + '</span><span class="rp-rec-dim">生成于 ' + escapeHtml(today) + '</span></div>')
-    parts.push(cards)
-    parts.push(skippedNote)
-    parts.push('</div>')
-    parts.push('<' + 'script type="application/json" id="poc-return-data">' + json + CLOSE_SCRIPT_TAG)
-    parts.push('</body>')
-    parts.push('</html>')
-    return parts.join('\n')
-  }
-
   // -------------------------------------------------------------------------
   // Export flow
   // -------------------------------------------------------------------------
 
   function setExporting(active: boolean): void {
     exporting = active
-    var button = app ? app.querySelector('[data-act="export"]') : null
+    var button = app ? app.querySelector('[data-act="save"]') : null
     if (!button) return
     button.disabled = active
-    setText(button, active ? '生成中…' : '生成回传文件')
+    setText(button, active ? '保存中…' : '保存')
   }
 
+  /** A readable file-name part; Chinese names are kept, path characters are not. */
   function safeFilePart(value: string): string {
-    var part = trim(value).replace(/[^A-Za-z0-9._-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60)
-    return part || 'poc'
+    var part = trim(value)
+      .replace(/[\u0000-\u001f\u007f\\/:*?"<>|]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .replace(/^\.+/, '')
+      .trim()
+      .slice(0, 32)
+    return part
   }
 
-  function doExport(included: WorkspaceState[], skipped: WorkspaceState[], mode: string): void {
+  /** 项目名称_负责人: the part the recipient reads in a chat list of files. */
+  function fileSubject(ws: WorkspaceState): string {
+    var name = trim(ws.isNew ? ws.identity.name : (ws.input ? ws.input.name : ''))
+    var owner = trim(ws.isNew ? ws.identity.owner : (ws.input ? ws.input.owner : ''))
+    var pocId = trim(ws.isNew ? ws.identity.pocId : (ws.input ? ws.input.pocId : ''))
+    var subjectName = safeFilePart(name) || safeFilePart(pocId) || '未命名项目'
+    var subjectOwner = safeFilePart(owner) || '未填负责人'
+    return subjectName + '_' + subjectOwner
+  }
+
+  function savedFileName(ws: WorkspaceState): string {
+    var label = intent === 'new' ? '新建项目' : '记录进展'
+    return fileSubject(ws) + '_' + label + '_' + today + '.html'
+  }
+
+  /**
+   * The closing script tag, built from a char code on purpose.
+   *
+   * Bundlers constant-fold adjacent string literals, which would put a literal
+   * closing tag in THIS script and end the Host's own script element early.
+   */
+  var CLOSE_SCRIPT_TAG = '<' + String.fromCharCode(47) + 'script>'
+
+  /**
+   * The file handed back, which is the SAME form filled in.
+   *
+   * It carries three things: the stylesheet and the page script (so it opens as
+   * an editable form again), the display input plus a `draft` snapshot (so the
+   * colleague's own answers come back), and the inert `poc-return-data` block
+   * the submission skill reads. One file replaces the earlier form + receipt
+   * pair: forwarding a saved form is the whole workflow.
+   */
+  function buildSavedFormHtml(payload: any): string {
+    var css = collectCss()
+    var scriptNode = doc.getElementById('poc-form-script')
+    var source = scriptNode ? txt(scriptNode.textContent) : ''
+    if (trim(source) === '') throw new Error('页面里缺少表单脚本，无法保存；请重新导出表单。')
+    var subject = state.workspaces.length === 1 ? fileSubject(activeWorkspace()) : ''
+    var title = subject === '' ? (intent === 'new' ? '新建项目' : '记录进展') : subject
+    var input: any = {
+      intent: intent,
+      today: today,
+      form_id: formId,
+      projects: inputRaw && Array.isArray(inputRaw.projects) ? inputRaw.projects : [],
+      enums: inputRaw && inputRaw.enums ? inputRaw.enums : enums,
+      draft: serializeState(),
+    }
+    var parts: string[] = []
+    parts.push('<!DOCTYPE html>')
+    parts.push('<html lang="zh-CN">')
+    parts.push('<head>')
+    parts.push('<meta charset="UTF-8">')
+    parts.push('<meta name="viewport" content="width=device-width, initial-scale=1">')
+    parts.push('<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src \'unsafe-inline\'; style-src \'unsafe-inline\'; form-action \'none\'; base-uri \'none\'">')
+    parts.push('<title>' + escapeHtml(title) + '</title>')
+    parts.push('<style>' + css + '</style>')
+    parts.push('</head>')
+    parts.push('<body>')
+    parts.push('<main id="app" class="rp-app"></main>')
+    parts.push('<noscript>请用启用了 JavaScript 的浏览器打开这份文件。无需联网。</noscript>')
+    parts.push('<script type="application/json" id="poc-report-input">' + scriptSafe(JSON.stringify(input)) + CLOSE_SCRIPT_TAG)
+    parts.push('<' + 'script id="poc-form-script">' + source.split('</' + 'script').join('<\\/' + 'script') + CLOSE_SCRIPT_TAG)
+    parts.push('<' + 'script type="application/json" id="poc-return-data">' + scriptSafe(JSON.stringify(payload)) + CLOSE_SCRIPT_TAG)
+    parts.push('</body>')
+    parts.push('</html>')
+    return parts.join('\n')
+  }
+
+  function doExport(included: WorkspaceState[], skipped: WorkspaceState[]): void {
     if (exporting) return
     setExporting(true)
     justExported = false
     for (var i = 0; i < included.length; i += 1) rotateIdsIfChanged(at(included, i))
     var payload = buildPayload(included)
-    var stamp = today.replace(/-/g, '')
-    var baseName = 'poc-report'
-    if (included.length === 1) {
-      var only = at(included, 0)
-      var label = only.isNew ? only.identity.pocId : (only.input as ProjectInput).pocId
-      if (trim(label) !== '') baseName = 'poc-return-' + safeFilePart(label)
-      else baseName = 'poc-return-new'
-    } else {
-      baseName = 'poc-return-' + included.length
-    }
-    if (mode === 'json') {
-      downloadFile('poc-report-' + included.length + '-' + stamp + '.json', JSON.stringify(payload, null, 2), 'application/json')
-      toast('已下载 JSON（备用）；转发给发起人时优先用回传文件。')
-    } else {
-      var html = buildReceiptHtml(payload, included, skipped)
-      downloadFile(baseName + '-' + stamp + '.html', html, 'text/html')
-      toast('已生成回传文件，请通过企业微信发给发起人。')
-    }
+    var html = buildSavedFormHtml(payload)
+    var target = included.length === 1 ? at(included, 0) : activeWorkspace()
+    var name = included.length === 1 ? savedFileName(target) : '记录进展_' + included.length + '个项目_' + today + '.html'
+    downloadFile(name, html, 'text/html')
+    toast('已保存到表单文件；把这份文件发回即可。')
     saveDraftNow()
     justExported = true
     updateBar()
@@ -2976,7 +2794,7 @@ function reportPage(): void {
     }, 900)
   }
 
-  function runExport(mode: string): void {
+  function runExport(): void {
     if (exporting) return
     var included: WorkspaceState[] = []
     var skipped: WorkspaceState[] = []
@@ -2985,7 +2803,7 @@ function reportPage(): void {
       else skipped.push(at(state.workspaces, i))
     }
     if (!included.length) {
-      toast('还没有填写任何项目，先填写后再生成回传文件。')
+      toast('还没有填写任何内容，先填写后再保存。')
       return
     }
     var invalid: any = null
@@ -3008,11 +2826,11 @@ function reportPage(): void {
     }
     if (skipped.length) {
       openModal(skipped, function () {
-        doExport(included, skipped, mode)
+        doExport(included, skipped)
       })
       return
     }
-    doExport(included, [], mode)
+    doExport(included, [])
   }
 
   // -------------------------------------------------------------------------
@@ -3355,12 +3173,8 @@ function reportPage(): void {
       openPreview()
       return
     }
-    if (action === 'export') {
-      runExport('html')
-      return
-    }
-    if (action === 'json') {
-      runExport('json')
+    if (action === 'save') {
+      runExport()
       return
     }
     if (action === 'reset-draft') {
@@ -3449,13 +3263,15 @@ function reportPage(): void {
       return
     }
     var raw = parseInput()
+    inputRaw = raw
     normalizeData(raw)
     state.workspaces = makeWorkspaces()
     storageOk = probeStorage()
     if (storageOk) storageKey = 'poc-report-draft:' + formId.replace(/[^A-Za-z0-9_.:-]/g, '_')
     var restored = loadDraft()
-    if (restored) pushNotice('restored', '已恢复上次未提交的草稿；同一份草稿生成的回执编号不会变。', false)
-    if (!storageOk) pushNotice('storage', '浏览器没有可用的本地存储，草稿不会自动保存；请填完后及时生成回传文件。', true)
+    if (!restored && raw.draft) restored = loadSavedDraft(raw.draft)
+    if (restored) pushNotice('restored', '已恢复这份文件里上次填写的内容，可以继续修改后保存。', false)
+    if (!storageOk) pushNotice('storage', '浏览器没有可用的本地存储，草稿不会自动保存；请填完后及时点「保存」。', true)
     ensureChrome()
     attachListeners()
     renderPage()

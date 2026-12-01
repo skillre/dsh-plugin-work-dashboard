@@ -114,23 +114,37 @@ export function ExportFormDialog({ api, projects, t, onClose, onError }: {
    * The stage filter limits exports as well as the visible rows. Selections from
    * other stages can be restored by changing the filter, but never sent unseen.
    */
+  /**
+   * Generate and download one file per project.
+   *
+   * The Host returns a list rather than one merged document: every project is
+   * filled in by its own owner. Downloads are spaced out because a browser asks
+   * for permission on a burst of automatic downloads, and grouping them makes
+   * the request arrive as "several files from this site" instead of a stream of
+   * unexplained prompts.
+   */
   const generate = async (): Promise<void> => {
     if (intent === 'progress' && selectedIds.length === 0) return
     setBusy(true)
     try {
       const mode = intent === 'new' ? 'blank' : 'fill'
       const result = await api.exportForm(mode, mode === 'blank' ? [] : selectedIds, intent)
-      const blob = new Blob([result.html], { type: 'text/html;charset=utf-8' })
-      const url = URL.createObjectURL(blob)
-      const anchor = document.createElement('a')
-      anchor.href = url
-      anchor.download = result.fileName
-      document.body.appendChild(anchor)
-      anchor.click()
-      anchor.remove()
-      // Revoke on the next tick: the browser needs the URL alive until the
-      // download starts, and a leaked one pins the document in memory.
-      setTimeout(() => URL.revokeObjectURL(url), 4_000)
+      const files = Array.isArray(result.files) ? result.files : []
+      if (files.length === 0) throw new Error(t('exportFailed'))
+      for (const [index, file] of files.entries()) {
+        if (index > 0) await new Promise((resolve) => setTimeout(resolve, 350))
+        const blob = new Blob([file.html], { type: 'text/html;charset=utf-8' })
+        const url = URL.createObjectURL(blob)
+        const anchor = document.createElement('a')
+        anchor.href = url
+        anchor.download = file.fileName
+        document.body.appendChild(anchor)
+        anchor.click()
+        anchor.remove()
+        // Revoke on the next tick: the browser needs the URL alive until the
+        // download starts, and a leaked one pins the document in memory.
+        setTimeout(() => URL.revokeObjectURL(url), 4_000)
+      }
       onClose()
     } catch (error) {
       onError(error instanceof Error ? error.message : t('exportFailed'))

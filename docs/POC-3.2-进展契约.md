@@ -12,9 +12,9 @@
 - `lines[]`：`{plan_id?, title, status, actual, evidence?, customer?, scenario_ids?, criteria_ids?, completion?, review?}`。`title`、`status`、`actual` 必填。`status`（工作项执行情况）为 `已完成 | 进行中 | 未开始 | 延期 | 取消`，不是 Gate 判定；未做/取消仍可解释原因。`plan_id` 仅可引用直接上一轮的 `next_plans[].id`，一项一次，标题同上轮 `goal`。计划外不带 `plan_id`。上一轮是旧格式且有 `next.goal` 时，视作一项历史兼容计划，ID 为 `legacy-<旧轮次 seq>`（无稳定 seq 时用当前数组位置，1-based）；其余语义相同。上轮 `next_plans: []` 不回落到更早的计划。所有上轮计划必须逐项反馈。可接受计划首录或明确「无实质进展」的空 `lines`（之前没有计划），不可静默把未填的卡变成事实。
 - 条目 `evidence[]`（`title`、可选 `link`/`type`）、`customer`（`synced_with`/`feedback`）、`completion`（实报比例）、`scenario_ids` / `criteria_ids` 沿用既有枚举与 ID。`review` 为人工审核后可随轮次入账的可选字段 `{gate3_1?, gate3_2?, recognition?}`，不接受表单传入。后续 Super Agent 判断写单独的 `signals/`，不修改历史。空证据、只有别项的证据、只有任务「已完成」均不能产生验证或客户认可。派生按每条关联 ID 的工作项独立计算，不跨条目借证据或判定、不累计同一份证据、不取“最强的那个”。未审的证据不能升为已证明，缺测量不猜完成度。
 
-## 回传与应用
+## 保存与导入
 
-回传协议独立版本 `format: "poc-report/1"`，`ledger_version: "3.2"`，`intent: "new" | "progress"`，`changes[]`。`new` 提交 `poc_id` 和立项 `identity` / `gate0`；`progress` 提交 `poc_id`、导出时的稳定 `base` 摘要（对整个单项目事实快照；用于拒绝旧表单覆盖）、`round`。`round` 只含事实，无 `seq`，由导入器追加。各阶段补充和基线引用不可伪装成审计字段，白名单剔除/拒绝越权输入，不能清空历史。默认离线准备候选，不写 DSH 缓存、不启动 GitHub 写请求。重复导入同一 `submission_id` 不追加；发现基线变动或编号既有/不存在冲突时需人工核对，不能覆盖。用户审阅后才在独立台账分支走 Draft PR。
+保存后的表单文件内嵌数据协议独立版本 `format: "poc-report/1"`，`ledger_version: "3.2"`，`intent: "new" | "progress"`，`changes[]`。`new` 提交 `poc_id` 和立项 `identity` / `gate0`；`progress` 提交 `poc_id`、导出时的稳定 `base` 摘要（对整个单项目事实快照；用于拒绝旧表单覆盖）、`round`。`round` 只含事实，无 `seq`，由导入器追加。各阶段补充和基线引用不可伪装成审计字段，白名单剔除/拒绝越权输入，不能清空历史。默认离线准备候选，不写 DSH 缓存、不启动 GitHub 写请求。重复导入同一 `submission_id` 不追加；发现基线变动或编号既有/不存在冲突时需人工核对，不能覆盖。用户审阅后才在独立台账分支走 Draft PR。
 
 ## 分工与上线
 

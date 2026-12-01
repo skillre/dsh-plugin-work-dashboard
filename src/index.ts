@@ -23,7 +23,7 @@ import { buildRiskBoard } from './risks.js'
 import { buildGlobalTimeline } from './timeline.js'
 import { text } from './gap.js'
 import { canReportProgress } from './progress.js'
-import { buildReportHtml, reportFileName } from './report-form.js'
+import { buildReportHtml, reportFileName, reportFileNames } from './report-form.js'
 import { registerBundledSkills } from './skill.js'
 import { createExecuteRoute } from './transport.js'
 import type { ConsoleActions, HostConnection } from './transport.js'
@@ -113,29 +113,43 @@ export function createRuntime(config: WorkDashboardConfig, options: { home?: str
       return buildGlobalTimeline(await loadOrEmpty(), { stallDays: config.stallDays })
     },
     /**
-     * Build the collection form.
+     * Build one collection form per project.
      *
      * `blank` is the new-project form and ignores the ids. `fill` selects the
      * named projects; an id that matches nothing is simply absent from the form
      * rather than an error, because a stale browser tab holding an id that was
      * renamed in the ledger should still produce the projects it can.
+     *
+     * Each project gets its own document: the export is handed to different
+     * owners, so a merged file would have to be split again before anyone could
+     * fill it in. Two projects that happen to share a name and an owner get a
+     * numeric suffix instead of overwriting each other in the download folder.
      */
     async exportForm(mode, pocIds): Promise<ExportFormResult> {
       await this.prepare()
       const stamp = now()
       if (mode === 'blank') {
-        return { html: buildReportHtml('new', [], stamp), fileName: reportFileName('new', [], stamp), projectCount: 0 }
+        return {
+          files: [{ html: buildReportHtml('new', [], stamp), fileName: reportFileName('new', null, stamp), projectCount: 0, pocId: null }],
+          fileCount: 1,
+          projectCount: 0,
+        }
       }
       const wanted = new Set(pocIds)
       const records = (await loadOrEmpty()).filter((record) => wanted.has(text(record.poc_id)))
       if (records.length === 0) throw new RepoError('unknown-project', '没有匹配的项目，请刷新列表后重试。', {})
       const ended = records.find((record) => !canReportProgress(record.stage, record.status))
       if (ended) throw new RepoError('unknown-project', `${text(ended.poc_id)} 已结束，不能导出记录进展表单。`, { pocId: text(ended.poc_id) })
-      return {
-        html: buildReportHtml('progress', records, stamp),
-        fileName: reportFileName('progress', records.map((record) => text(record.poc_id)), stamp),
-        projectCount: records.length,
-      }
+      const names = reportFileNames('progress', records.map((record) => ({
+        name: text(record.name), owner: text(record.owner), pocId: text(record.poc_id),
+      })), stamp)
+      const files = records.map((record, index) => ({
+        html: buildReportHtml('progress', [record], stamp),
+        fileName: names[index] ?? '记录进展.html',
+        projectCount: 1,
+        pocId: text(record.poc_id),
+      }))
+      return { files, fileCount: files.length, projectCount: records.length }
     },
   }
 }
