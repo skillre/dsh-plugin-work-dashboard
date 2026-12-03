@@ -18,15 +18,24 @@ Never take an API from another plugin, from memory, or from an older README.
 
 ## Release
 
-Push to `main`. That is the whole workflow:
+**A tag is the release.** Pushing to `main` publishes nothing.
 
-1. `release.yml` bumps the patch version and commits it back.
-2. CI runs `npm run check` and packs the tarball.
-3. Publication waits for **one** approval on the `npm-publish` environment.
-4. The tag and GitHub release are created automatically.
+```sh
+npm run check
+npm version patch|minor|major   # writes package.json, commits, tags v<version>
+git push --follow-tags          # the tag starts the release
+```
 
-Breaking changes need a human to raise the major version before pushing;
-automation only moves the patch digit.
+`.github/workflows/release.yml` runs on `v*`:
+
+1. requires the tag and `package.json` to name the same version — `npm version`
+   writes both, so they cannot disagree;
+2. runs `npm run check` and packs the tarball;
+3. waits for **one** approval on the `npm-publish` environment, then publishes
+   with npm Trusted Publishing and provenance (skipping a version already on npm);
+4. attaches release notes to the tag.
+
+Breaking changes are `npm version major`. Nothing here guesses a version.
 
 ## Rules that actually matter
 

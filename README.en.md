@@ -201,20 +201,18 @@ A local tarball is likewise **outside** the official update path.
 
 ```sh
 npm install
-npm run check                     # typecheck + 172 unit tests + lib-drift check + pack check
-npm pack                          # produces skillre-dsh-plugin-work-dashboard-0.4.0.tgz
+npm run check                     # typecheck + unit tests + pack check
+npm pack                          # produces skillre-dsh-plugin-<version>.tgz
 ```
 
-Real mount verification **only against an owned, disposable, non-Desktop profile**:
+Browser verification **only against an owned, disposable, non-Desktop profile**:
 
 ```sh
-node scripts/verify-isolated.mjs   # real clone/fetch/detail/auth/restart-wipe + risks/timeline, self-cleaning
 node scripts/ui-preview.mjs        # boots a bounded Web instance and writes .preview-url.txt
 node scripts/ui-verify.mjs         # browser assertions + docs/evidence/ screenshots
-node scripts/verify-market-install.mjs  # LIVE index → real install → routes answer (requires a published entry)
 ```
 
-`ui-preview.mjs` stops its processes and deletes the isolated root it created; `verify-isolated.mjs` cleans up in a `finally` and verifies the root is gone. Every script points `cacheRoot` inside the isolated profile and **never touches your real `~/.dsh/cache`**.
+`ui-preview.mjs` stops its processes and deletes the isolated root it created. The scripts point `cacheRoot` inside the isolated profile and **never touch your real `~/.dsh/cache`**.
 
 The UI harness must rebuild and repack before it runs: the preview installs the packed artifact, so verifying without a rebuild would verify the previous build.
 

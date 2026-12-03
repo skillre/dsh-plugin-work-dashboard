@@ -308,20 +308,18 @@ DSH `0.2.2` 线起，插件详情页有「版本 / Versions」区块，能检查
 
 ```sh
 npm install
-npm run check                     # typecheck + 172 个单测 + lib 漂移检查 + 打包检查
-npm pack                          # 产出 skillre-dsh-plugin-work-dashboard-0.4.0.tgz
+npm run check                     # typecheck + 单测 + 打包检查
+npm pack                          # 产出 skillre-dsh-plugin-<version>.tgz
 ```
 
-**仅使用自己拥有的、可丢弃的非 Desktop profile**做真实挂载验证：
+**仅使用自己拥有的、可丢弃的非 Desktop profile**做浏览器侧验证：
 
 ```sh
-node scripts/verify-isolated.mjs   # 真实 clone/fetch/详情/鉴权/重启清空 + 风险/时间线，结束自清理
 node scripts/ui-preview.mjs        # 起一个有界 Web 实例并写入 .preview-url.txt
 node scripts/ui-verify.mjs         # 浏览器断言 + docs/evidence/ 截图
-node scripts/verify-market-install.mjs  # 线上索引 → 真实安装 → 动作可用（需已发布）
 ```
 
-`ui-preview.mjs` 必须在退出前创建 `.preview-stop`，或让它超时；它会停进程、删掉自己创建的隔离根目录。`verify-isolated.mjs` 在 `finally` 里清理并校验根目录已消失。所有脚本都把 `cacheRoot` 指向隔离 profile 内的路径，**不会碰你真实的 `~/.dsh/cache`**。
+`ui-preview.mjs` 必须在退出前创建 `.preview-stop`，或让它超时；它会停进程、删掉自己创建的隔离根目录。脚本把 `cacheRoot` 指向隔离 profile 内的路径，**不会碰你真实的 `~/.dsh/cache`**。
 
 ## 卸载与回滚
 
