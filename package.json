@@ -19,7 +19,6 @@
       "default": "./lib/index.js"
     },
     "./cordis.patch.yml": "./cordis.patch.yml",
-    "./compatibility.json": "./compatibility.json",
     "./locale/*.json": "./locale/*.json",
     "./package.json": "./package.json",
     "./client": {
@@ -31,16 +30,17 @@
     "lib/",
     "skills/",
     "cordis.patch.yml",
-    "compatibility.json",
-    "docs",
-    "!docs/PREVIEW.md",
     "!docs/evidence",
     "locale/*.json",
     "icon.svg",
     "README.md",
     "README.en.md",
     "UNINSTALL.md",
-    "LICENSE"
+    "LICENSE",
+    "docs/DETAIL.md",
+    "docs/DETAIL.zh.md",
+    "docs/preview.svg",
+    "docs/preview.zh.svg"
   ],
   "publishConfig": {
     "access": "public"
@@ -85,20 +85,13 @@
     "test": "npm run build:client && vitest run",
     "build:client": "node scripts/build-client.mjs",
     "pack:check": "npm run build && publint && npm pack --dry-run --json --ignore-scripts",
-    "check": "npm run preview:check && npm run typecheck && npm test && npm run check:lib && npm run pack:check",
-    "changeset": "changeset",
-    "version": "changeset version",
-    "release:prepare": "node scripts/prepare-release.mjs",
-    "prepack": "npm run build",
-    "test:integration": "node scripts/verify-isolated.mjs",
-    "check:lib": "npm run build && node scripts/verify-lib-committed.mjs",
-    "preview:check": "node scripts/preview.mjs check"
+    "check": "npm run typecheck && npm test && npm run check:lib && npm run pack:check",
+    "prepack": "npm run build"
   },
   "peerDependencies": {
     "@deepseek-ai/cordis": "~4.1.0"
   },
   "devDependencies": {
-    "@changesets/cli": "^3.0.2",
     "@deepseek-ai/cordis": "4.1.0",
     "@testing-library/react": "^16.3.3",
     "@types/node": "^24.13.3",
