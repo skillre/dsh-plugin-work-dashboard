@@ -312,4 +312,134 @@ export interface ReportPlan {
 export declare function previousPlans(project: PocRecord): ReportPlan[];
 /** Stable report-derived read data. Never treat colleague-reported status as a review verdict. */
 export declare function structuredSummary(roundRecord: ProgressRecord): string;
+/**
+ * What the colleague needs to read before answering this round.
+ *
+ * The export used to carry only the previous plan, so a form opened as a blank
+ * grid attached to nothing: the person filling it in had no way to know what the
+ * project was for, what had already been tried, or what was still missing. This
+ * projection is the whole project, flattened for a page that has no ledger and
+ * no network.
+ *
+ * It is a **snapshot**, taken at export time, and strictly read-only. Every
+ * field is already resolved to a string or a plain object — the page must never
+ * reach back into `PocRecord`, because the record is not in the file.
+ *
+ * Deliberate shape choices:
+ *
+ * - `text` fields keep `''` for "not filled" instead of being omitted. The page
+ *   renders "台账未填写" from the empty string; a missing key would force the
+ *   page to invent a reason it cannot know.
+ * - `rounds` is capped by the caller, not here. The projection reports every
+ *   round it was given plus `roundTotal`, so the page can say "还有 N 轮未展开".
+ */
+export interface DossierRound {
+    seq: string;
+    date: string;
+    type: string;
+    change: string;
+    /** `实测 91.2% …` — the round's own words, already joined. */
+    actual: string;
+    /** Structured lines when the round has them, else `[]`. */
+    lines: Array<{
+        title: string;
+        status: string;
+        actual: string;
+    }>;
+    completion: string;
+    evidenceCount: number;
+    /** `scn-01 · cri-02`, or `''`. */
+    ids: string;
+    customer: string;
+}
+export interface DossierProject {
+    pocId: string;
+    name: string;
+    stage: string;
+    status: string;
+    owner: string;
+    company: string;
+    department: string;
+    system: string;
+    sales: string;
+    techOwner: string;
+    execSponsor: string;
+    amountWan: string;
+    pocType: string;
+    /** Whole days in the current stage; `null` when the ledger has no `stage_since`. */
+    daysInStage: number | null;
+    /** `已导出的那一刻`, `''` when never fetched. */
+    stageSince: string;
+    g0Conclusion: string;
+    g0Complete: boolean;
+    gate0: {
+        whyCustomer: string;
+        whyUs: string;
+        decisionChain: string;
+        postPocDecision: string;
+        competitor: string;
+        /** Field keys still empty, in schema order: `['decision_chain', …]`. */
+        missing: string[];
+    };
+    plan: {
+        customerPain: string;
+        expectedRecognition: string;
+        ourEdge: string;
+        timelineStart: string;
+        timelineEnd: string;
+        criteria: Array<{
+            id: string;
+            name: string;
+            metric: string;
+            status: string;
+        }>;
+        scenarios: Array<{
+            id: string;
+            name: string;
+            goal: string;
+            status: string;
+            evidenceCount: number;
+        }>;
+        risks: Array<{
+            name: string;
+            level: string;
+            mitigation: string;
+        }>;
+    };
+    /** Newest first, already capped. */
+    rounds: DossierRound[];
+    /** How many rounds the ledger holds, for the "还有 N 轮" line. */
+    roundTotal: number;
+    outcome: {
+        achievement: string;
+        proved: string;
+        recognized: string;
+        nextBusiness: string;
+        overall: string;
+    };
+    /** Derived counters the "现在卡在哪" row shows. */
+    gaps: {
+        stalled: boolean;
+        stalledDays: number | null;
+        unverifiedCriteria: number;
+        g0Missing: number;
+        pendingPlans: number;
+    };
+}
+/** Flatten one round for the dossier list. */
+export declare function dossierRound(entry: ProgressRecord): DossierRound;
+/**
+ * Build the read-only dossier embedded in every progress form.
+ *
+ * `recentRounds` is the caller's cap. Two is the default the user chose: enough
+ * to see what was promised and what happened, few enough that a project with
+ * forty rounds still opens instantly.
+ */
+export declare function buildDossier(project: PocRecord, summary: {
+    daysInStage: number | null;
+    stageSince: string;
+    g0Conclusion: string;
+    g0Complete: boolean;
+    unverifiedCriteria: number;
+}, recentRounds?: number): DossierProject;
 export {};

@@ -118,3 +118,238 @@ export function previousPlans(project: PocRecord): ReportPlan[] {
 export function structuredSummary(roundRecord: ProgressRecord): string {
   return (roundRecord.lines ?? []).map((item) => `${item.title}（${item.status}）：${item.actual}`).join('\n')
 }
+
+// ---------------------------------------------------------------------------
+// The project dossier the export embeds
+// ---------------------------------------------------------------------------
+
+/**
+ * What the colleague needs to read before answering this round.
+ *
+ * The export used to carry only the previous plan, so a form opened as a blank
+ * grid attached to nothing: the person filling it in had no way to know what the
+ * project was for, what had already been tried, or what was still missing. This
+ * projection is the whole project, flattened for a page that has no ledger and
+ * no network.
+ *
+ * It is a **snapshot**, taken at export time, and strictly read-only. Every
+ * field is already resolved to a string or a plain object — the page must never
+ * reach back into `PocRecord`, because the record is not in the file.
+ *
+ * Deliberate shape choices:
+ *
+ * - `text` fields keep `''` for "not filled" instead of being omitted. The page
+ *   renders "台账未填写" from the empty string; a missing key would force the
+ *   page to invent a reason it cannot know.
+ * - `rounds` is capped by the caller, not here. The projection reports every
+ *   round it was given plus `roundTotal`, so the page can say "还有 N 轮未展开".
+ */
+export interface DossierRound {
+  seq: string
+  date: string
+  type: string
+  change: string
+  /** `实测 91.2% …` — the round's own words, already joined. */
+  actual: string
+  /** Structured lines when the round has them, else `[]`. */
+  lines: Array<{ title: string; status: string; actual: string }>
+  completion: string
+  evidenceCount: number
+  /** `scn-01 · cri-02`, or `''`. */
+  ids: string
+  customer: string
+}
+
+export interface DossierProject {
+  pocId: string
+  name: string
+  stage: string
+  status: string
+  owner: string
+  company: string
+  department: string
+  system: string
+  sales: string
+  techOwner: string
+  execSponsor: string
+  amountWan: string
+  pocType: string
+  /** Whole days in the current stage; `null` when the ledger has no `stage_since`. */
+  daysInStage: number | null
+  /** `已导出的那一刻`, `''` when never fetched. */
+  stageSince: string
+  g0Conclusion: string
+  g0Complete: boolean
+  gate0: {
+    whyCustomer: string
+    whyUs: string
+    decisionChain: string
+    postPocDecision: string
+    competitor: string
+    /** Field keys still empty, in schema order: `['decision_chain', …]`. */
+    missing: string[]
+  }
+  plan: {
+    customerPain: string
+    expectedRecognition: string
+    ourEdge: string
+    timelineStart: string
+    timelineEnd: string
+    criteria: Array<{ id: string; name: string; metric: string; status: string }>
+    scenarios: Array<{ id: string; name: string; goal: string; status: string; evidenceCount: number }>
+    risks: Array<{ name: string; level: string; mitigation: string }>
+  }
+  /** Newest first, already capped. */
+  rounds: DossierRound[]
+  /** How many rounds the ledger holds, for the "还有 N 轮" line. */
+  roundTotal: number
+  outcome: {
+    achievement: string
+    proved: string
+    recognized: string
+    nextBusiness: string
+    overall: string
+  }
+  /** Derived counters the "现在卡在哪" row shows. */
+  gaps: {
+    stalled: boolean
+    stalledDays: number | null
+    unverifiedCriteria: number
+    g0Missing: number
+    pendingPlans: number
+  }
+}
+
+const one = (value: unknown): string => (typeof value === 'string' ? value.trim() : '')
+
+/** Join the parts of a round that a reader can use, skipping the empties. */
+function roundCustomer(entry: ProgressRecord): string {
+  const synced = one(entry.customer?.synced_with)
+  const feedback = one(entry.customer?.feedback)
+  const recognition = one(entry.customer?.recognition)
+  if (!synced && !feedback && !recognition) return ''
+  const who = synced ? `已同步 ${synced}` : '已同步'
+  const said = feedback || recognition
+  return said ? `${who} · ${said}` : who
+}
+
+function roundIds(entry: ProgressRecord): string {
+  const list = [...(entry.scenario_ids ?? []), ...(entry.criteria_ids ?? [])].map(one).filter((id) => id !== '')
+  return list.join(' · ')
+}
+
+/** Flatten one round for the dossier list. */
+export function dossierRound(entry: ProgressRecord): DossierRound {
+  const seq = Number.isSafeInteger(entry.seq) && (entry.seq ?? 0) > 0 ? String(entry.seq) : ''
+  const lines = (entry.lines ?? []).map((line) => ({
+    title: one(line.title),
+    status: one(line.status),
+    actual: one(line.actual),
+  }))
+  return {
+    seq,
+    date: one(entry.date),
+    type: one(entry.type),
+    change: one(entry.change),
+    actual: structuredSummary(entry) || one(entry.actual),
+    lines,
+    completion: one(entry.completion),
+    evidenceCount: Array.isArray(entry.evidence) ? entry.evidence.length : 0,
+    ids: roundIds(entry),
+    customer: roundCustomer(entry),
+  }
+}
+
+/**
+ * Build the read-only dossier embedded in every progress form.
+ *
+ * `recentRounds` is the caller's cap. Two is the default the user chose: enough
+ * to see what was promised and what happened, few enough that a project with
+ * forty rounds still opens instantly.
+ */
+export function buildDossier(
+  project: PocRecord,
+  summary: { daysInStage: number | null; stageSince: string; g0Conclusion: string; g0Complete: boolean; unverifiedCriteria: number },
+  recentRounds = 2,
+): DossierProject {
+  const org = project.org ?? {}
+  const gate0 = project.gate0 ?? {}
+  const plan = project.plan ?? {}
+  const outcome = project.outcome ?? {}
+  const progress = Array.isArray(project.progress) ? project.progress : []
+  const criteria = (plan.criteria ?? []).map((item) => ({
+    id: one(item?.id),
+    name: one(item?.name),
+    metric: [one(item?.metric), one(item?.target) ? `目标 ${one(item?.target)}` : ''].filter((part) => part !== '').join(' · '),
+    status: one(item?.status),
+  }))
+  const scenarios = (plan.scenarios ?? []).map((item) => ({
+    id: one(item?.id),
+    name: one(item?.name),
+    goal: one(item?.goal),
+    status: one(item?.status),
+    evidenceCount: typeof item?.evidence_count === 'number' ? item.evidence_count : 0,
+  }))
+  const missing = (Array.isArray(gate0.missing) ? gate0.missing : [])
+    .map(one)
+    .filter((field) => field !== '')
+  const nextPlans = previousPlans(project)
+  const rounds = progress.slice(-recentRounds).reverse().map(dossierRound)
+  return {
+    pocId: one(project.poc_id),
+    name: one(project.name),
+    stage: one(project.stage),
+    status: one(project.status),
+    owner: one(project.owner),
+    company: one(org.company),
+    department: one(org.department),
+    system: one(org.system),
+    sales: one(project.sales),
+    techOwner: one(project.tech_owner),
+    execSponsor: one(project.exec_sponsor),
+    amountWan: typeof project.amount_wan === 'number' && Number.isFinite(project.amount_wan) ? String(project.amount_wan) : '',
+    pocType: one(project.poc_type),
+    daysInStage: summary.daysInStage,
+    stageSince: summary.stageSince,
+    g0Conclusion: summary.g0Conclusion,
+    g0Complete: summary.g0Complete,
+    gate0: {
+      whyCustomer: one(gate0.why_customer),
+      whyUs: one(gate0.why_us),
+      decisionChain: one(gate0.decision_chain),
+      postPocDecision: one(gate0.post_poc_decision),
+      competitor: one(gate0.competitor),
+      missing,
+    },
+    plan: {
+      customerPain: one(plan.customer_pain),
+      expectedRecognition: one(plan.expected_recognition),
+      ourEdge: one(plan.our_edge),
+      timelineStart: one(plan.timeline?.start),
+      timelineEnd: one(plan.timeline?.end),
+      criteria,
+      scenarios,
+      risks: (plan.risks ?? []).map((item) => ({
+        name: one(item?.name),
+        level: one(item?.level),
+        mitigation: one(item?.mitigation),
+      })),
+    },
+    rounds,
+    roundTotal: progress.length,
+    outcome: {
+      achievement: one(outcome.achievement),
+      proved: one(outcome.conclusion?.proved),
+      recognized: one(outcome.conclusion?.recognized),
+      nextBusiness: one(outcome.conclusion?.next_business),
+      overall: one(outcome.overall),
+    },
+    gaps: {
+      stalled: summary.daysInStage !== null && summary.daysInStage > 14,
+      stalledDays: summary.daysInStage,
+      unverifiedCriteria: summary.unverifiedCriteria,
+      g0Missing: missing.length,
+      pendingPlans: nextPlans.length,
+    },
+  }
+}

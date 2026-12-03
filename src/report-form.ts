@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { lastRound, MAX_REPORT_PROJECTS, previousPlans, projectBase, projectId, REPORT_ENUMS } from './report-contract.js'
+import type { DossierProject } from './report-contract.js'
 import { canReportProgress } from './progress.js'
 import { REPORT_PAGE_SCRIPT } from './report-page.js'
 import { REPORT_STYLE } from './report-style.js'
@@ -13,7 +14,20 @@ function calendarDate(now: Date): string {
   return ['year', 'month', 'day'].map((kind) => parts.find((part) => part.type === kind)?.value).join('-')
 }
 
-export function buildReportHtml(intent: 'new' | 'progress', records: readonly PocRecord[], now = new Date()): string {
+/**
+ * Build one collection form.
+ *
+ * `dossier` is the project's read-only second page. It is optional because the
+ * two callers differ: the Host always has the ledger and passes it, while a
+ * blank new-project form has no project to describe. A `null` dossier is also
+ * legal — the page then shows "档案暂不可用" rather than a half-rendered one.
+ */
+export function buildReportHtml(
+  intent: 'new' | 'progress',
+  records: readonly PocRecord[],
+  now = new Date(),
+  dossier: DossierProject | null = null,
+): string {
   if (records.length > MAX_REPORT_PROJECTS) throw new Error(`最多可导出 ${MAX_REPORT_PROJECTS} 个项目`)
   if (intent === 'progress') {
     const closed = records.find((project) => !canReportProgress(project.stage, project.status))
@@ -28,14 +42,31 @@ export function buildReportHtml(intent: 'new' | 'progress', records: readonly Po
     scenarios: (project.plan?.scenarios ?? []).flatMap((item) => item.id && /^scn-\d{2,3}$/.test(item.id) ? [{ id: item.id, name: item.name ?? item.id }] : []),
     criteria: (project.plan?.criteria ?? []).flatMap((item) => item.id && /^cri-\d{2,3}$/.test(item.id) ? [{ id: item.id, name: item.name ?? item.id }] : []),
   }))
+  const today = calendarDate(now)
   return `<!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; form-action 'none'; base-uri 'none'">
 <title>${title}</title><style>${REPORT_STYLE}</style></head><body>
 <main id="app" class="rp-app"></main><noscript>请下载文件，用启用了 JavaScript 的浏览器打开。无需联网。</noscript>
-<script type="application/json" id="poc-report-input">${scriptJSON({ intent, today: calendarDate(now), form_id: randomUUID(), projects, enums: REPORT_ENUMS })}</script>
+<script type="application/json" id="poc-report-input">${scriptJSON({ intent, today, form_id: randomUUID(), exported_at: exportedAt(now), projects, dossier, enums: REPORT_ENUMS })}</script>
 <script id="poc-form-script">${REPORT_PAGE_SCRIPT.replace(/<\/script/gi, '<\\/script')}</script>
 </body></html>`
+}
+
+/**
+ * The moment the snapshot was taken, printed on both pages.
+ *
+ * The dossier is a snapshot, so it has to say when it was taken — otherwise a
+ * form re-opened a month later presents stale facts as current. Rendered in
+ * Asia/Shanghai because every project in this ledger is reported from there.
+ */
+function exportedAt(now: Date): string {
+  const parts = new Intl.DateTimeFormat('zh-CN', {
+    timeZone: 'Asia/Shanghai', year: 'numeric', month: '2-digit', day: '2-digit',
+    hour: '2-digit', minute: '2-digit', hour12: false,
+  }).formatToParts(now)
+  const get = (kind: string): string => parts.find((part) => part.type === kind)?.value ?? ''
+  return `${get('year')}-${get('month')}-${get('day')} ${get('hour')}:${get('minute')}`
 }
 
 /**

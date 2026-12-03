@@ -23,6 +23,8 @@ import { buildRiskBoard } from './risks.js'
 import { buildGlobalTimeline } from './timeline.js'
 import { text } from './gap.js'
 import { canReportProgress } from './progress.js'
+import { buildDossier } from './report-contract.js'
+import type { DossierProject } from './report-contract.js'
 import { buildReportHtml, reportFileName, reportFileNames } from './report-form.js'
 import { registerBundledSkills } from './skill.js'
 import { createExecuteRoute } from './transport.js'
@@ -86,6 +88,35 @@ export function createRuntime(config: WorkDashboardConfig, options: { home?: str
   }
 
 
+  /**
+   * The read-only dossier for one project, for the form's second page.
+   *
+   * `detail()` already computes the summary, the derived scenario/criteria
+   * statuses and the gap scan the dossier shows, so this reads it rather than
+   * re-deriving them: a second derivation would be a second answer to the same
+   * question, and the two would drift.
+   *
+   * A project whose detail cannot be built still gets a form — the dossier is
+   * context, and missing context must not block recording progress. `null` makes
+   * the page render its "档案暂不可用" state instead of failing the export.
+   */
+  const dossierFor = async (record: PocRecord): Promise<DossierProject | null> => {
+    try {
+      const detail = await store.detail(text(record.poc_id))
+      if (!detail) return null
+      const achieved = detail.plan.criteria.filter((criterion) => criterion.status === '已达成').length
+      return buildDossier(record, {
+        daysInStage: detail.summary.daysInStage,
+        stageSince: detail.summary.stageSince ?? '',
+        g0Conclusion: detail.summary.g0Conclusion,
+        g0Complete: detail.summary.g0Complete,
+        unverifiedCriteria: detail.plan.criteria.length - achieved,
+      })
+    } catch {
+      return null
+    }
+  }
+
   return {
     async prepare() {
       prepared ??= cache.prepare()
@@ -143,8 +174,11 @@ export function createRuntime(config: WorkDashboardConfig, options: { home?: str
       const names = reportFileNames('progress', records.map((record) => ({
         name: text(record.name), owner: text(record.owner), pocId: text(record.poc_id),
       })), stamp)
+      // Build the dossier before mapping: `map` cannot await, and a project's
+      // dossier must be ready when its document is assembled.
+      const dossiers = await Promise.all(records.map((record) => dossierFor(record)))
       const files = records.map((record, index) => ({
-        html: buildReportHtml('progress', [record], stamp),
+        html: buildReportHtml('progress', [record], stamp, dossiers[index] ?? null),
         fileName: names[index] ?? '记录进展.html',
         projectCount: 1,
         pocId: text(record.poc_id),

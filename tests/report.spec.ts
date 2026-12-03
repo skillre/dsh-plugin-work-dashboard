@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { JSDOM } from 'jsdom'
 import YAML from 'yaml'
 import { buildReportHtml, reportFileNames } from '../src/report-form.js'
-import { previousPlans, projectBase, readReport } from '../src/report-contract.js'
+import { buildDossier, previousPlans, projectBase, readReport } from '../src/report-contract.js'
 import { prepareReport } from '../src/report-import.js'
 import { scanGaps } from '../src/gap.js'
 import type { PocRecord } from '../src/types.js'
@@ -170,7 +170,7 @@ describe('real standalone form script ↔ saved form file ↔ import', () => {
       t.fill('[data-role="line-title"]', '计划外培训', extra)
       t.node('[data-value="进行中"]', extra).click()
       t.fill('[data-role="line-actual"]', '范围已沟通', extra)
-      t.node('[data-role="plans-choice"][value="has"]').click()
+      t.node('[data-role="plans-choice"][data-value="has"]').click()
       const firstPlan = t.doc.querySelector('[data-role="plan-goal"]')
       if (!firstPlan) t.node('[data-act="add-plan"]').click()
       const goalInput = t.node<HTMLInputElement>('[data-role="plan-goal"]')
@@ -224,3 +224,136 @@ describe('real standalone form script ↔ saved form file ↔ import', () => {
     } finally { t.close() }
   })
 })
+
+describe('the two-screen dossier', () => {
+  const withDossier = () => {
+    const summary = { daysInStage: 18, stageSince: '2026-11-15', g0Conclusion: '', g0Complete: false, unverifiedCriteria: 2 }
+    return buildDossier(seed, summary)
+  }
+
+  it('flattens a project into the read-only shape the page renders', () => {
+    const dossier = buildDossier(seed, { daysInStage: 18, stageSince: '2026-11-15', g0Conclusion: '', g0Complete: false, unverifiedCriteria: 1 })
+    expect(dossier.pocId).toBe(poc)
+    expect(dossier.daysInStage).toBe(18)
+    // `''` rather than a missing key: the page prints 台账未填写 from an empty string
+    // and must not have to guess why a field is absent.
+    expect(dossier.gate0.whyUs).toBe('原值')
+    expect(dossier.gate0.whyCustomer).toBe('')
+    expect(dossier.roundTotal).toBe(2)
+    expect(dossier.gaps.stalled).toBe(true)
+  })
+
+  it('keeps only the recent rounds and says how many were left out', () => {
+    const dossier = buildDossier(seed, { daysInStage: 1, stageSince: '', g0Conclusion: '', g0Complete: false, unverifiedCriteria: 0 }, 1)
+    expect(dossier.rounds).toHaveLength(1)
+    expect(dossier.roundTotal).toBe(2)
+    // Newest first: the page reads top-down as "most recent, then before that".
+    expect(dossier.rounds[0]?.seq).toBe('9')
+  })
+
+  it('embeds the dossier and the export stamp in the generated page', () => {
+    const input = scriptInput(buildReportHtml('progress', [seed], now, withDossier()))
+    expect(input.exported_at).toBe('2026-12-02 02:00')
+    expect((input.dossier as { pocId: string }).pocId).toBe(poc)
+    // A blank new-project form has no project, so it carries no dossier.
+    expect(scriptInput(buildReportHtml('new', [], now)).dossier).toBeNull()
+  })
+
+  it('renders both screens, and the tabs switch between them', () => {
+    const t = boot(buildReportHtml('progress', [seed], now, withDossier()))
+    try {
+      expect(t.errors).toEqual([])
+      expect(t.node('#rp-screen-1').className).toContain('is-on')
+      expect(t.node('#rp-screen-2').className).not.toContain('is-on')
+      // The dossier is populated, not an empty shell.
+      expect(t.doc.querySelectorAll('#rp-screen-2 .rp-dsectitle')).toHaveLength(5)
+      t.node('[data-act="screen"][data-n="2"]').click()
+      expect(t.node('#rp-screen-1').className).not.toContain('is-on')
+      expect(t.node('#rp-screen-2').className).toContain('is-on')
+      // The footer swaps its actions: the dossier has nothing to fill in.
+      expect(t.node<HTMLElement>('#rp-save-btn').hidden).toBe(true)
+      expect(t.node<HTMLElement>('#rp-back').hidden).toBe(false)
+      t.node('#rp-back').click()
+      expect(t.node('#rp-screen-1').className).toContain('is-on')
+    } finally { t.close() }
+  })
+
+  it('says 台账未填写 instead of hiding an empty Gate 0 argument', () => {
+    const t = boot(buildReportHtml('progress', [seed], now, withDossier()))
+    try {
+      const args = [...t.doc.querySelectorAll('#rp-screen-2 .rp-arg')]
+      expect(args.length).toBe(4)
+      const empties = args.filter((row) => row.querySelector('.is-empty') !== null)
+      expect(empties.length).toBeGreaterThan(0)
+      expect(empties[0]!.textContent).toContain('台账未填写')
+    } finally { t.close() }
+  })
+
+  it('keeps the dossier when the saved file is opened again', async () => {
+    const t = boot(buildReportHtml('progress', [seed], now, withDossier()))
+    try {
+      t.node('[data-value="已完成"]').click()
+      t.fill('[data-role="line-actual"]', '本轮结果')
+      t.fill('[data-role="round"][data-field="type"]', 'Checkpoint')
+      t.fill('[data-role="round"][data-field="change"]', '证据补充')
+      t.node('[data-role="plans-choice"][data-value="has"]').click()
+      t.fill('[data-role="plan-goal"]', '下轮目标')
+      t.fill('[data-role="plan-owner"]', '甲')
+      t.fill('[data-role="plan-deadline"]', '2026-12-20')
+      t.node('[data-act="save"]').click()
+      await viWait()
+      expect(t.blobs).toHaveLength(1)
+      const saved = await t.blobs[0]!.text()
+      const reopened = boot(saved)
+      try {
+        expect(reopened.errors).toEqual([])
+        // The second screen is the reason the file carries the dossier: without
+        // it, correcting a saved form would mean losing the project context.
+        expect(reopened.doc.querySelectorAll('#rp-screen-2 .rp-dsectitle')).toHaveLength(5)
+        expect(reopened.node('[data-act="screen"][data-n="2"]').textContent).toContain('项目档案')
+      } finally { reopened.close() }
+    } finally { t.close() }
+  })
+})
+
+describe('the progress ring tells the truth', () => {
+  it('reads zero on an untouched form, not 100%', async () => {
+    // The validator has no complaints about an empty progress form, so a naive
+    // "total minus issues" percentage reaches 100% on a page nobody has filled
+    // in. The ring and the message must agree.
+    const t = boot(buildReportHtml('progress', [seed], now, buildDossier(seed, {
+      daysInStage: 18, stageSince: '', g0Conclusion: '', g0Complete: false, unverifiedCriteria: 0,
+    })))
+    try {
+      await viWait(150)
+      expect(t.node('#rp-barmain').textContent).toContain('请先填写')
+      expect(t.node('#rp-ringnum').textContent).toBe('0')
+      expect(t.node('#rp-ring').className).not.toContain('is-done')
+    } finally { t.close() }
+  })
+
+  it('reaches a tick only once every required fact is there', async () => {
+    const t = boot(buildReportHtml('progress', [seed], now, buildDossier(seed, {
+      daysInStage: 18, stageSince: '', g0Conclusion: '', g0Complete: false, unverifiedCriteria: 0,
+    })))
+    try {
+      t.node('[data-value="已完成"]').click()
+      t.fill('[data-role="line-actual"]', '做完了')
+      t.fill('[data-role="round"][data-field="type"]', 'Checkpoint')
+      t.fill('[data-role="round"][data-field="change"]', '证据补充')
+      t.node('[data-role="plans-choice"][data-value="has"]').click()
+      t.fill('[data-role="plan-goal"]', '下轮目标')
+      t.fill('[data-role="plan-owner"]', '甲')
+      t.fill('[data-role="plan-deadline"]', '2026-12-20')
+      await viWait(150)
+      expect(t.node('#rp-barmain').textContent).toContain('可以保存')
+      expect(t.node('#rp-ringnum').textContent).toBe('✓')
+      expect(t.node('#rp-ring').className).toContain('is-done')
+    } finally { t.close() }
+  })
+})
+
+/** Let the page's debounced bar update and download settle. */
+function viWait(ms = 60): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms))
+}

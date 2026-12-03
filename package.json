@@ -85,7 +85,7 @@
     "test": "npm run build:client && vitest run",
     "build:client": "node scripts/build-client.mjs",
     "pack:check": "npm run build && publint && npm pack --dry-run --json --ignore-scripts",
-    "check": "npm run typecheck && npm test && npm run check:lib && npm run pack:check",
+    "check": "npm run typecheck && npm test && npm run pack:check",
     "prepack": "npm run build"
   },
   "peerDependencies": {

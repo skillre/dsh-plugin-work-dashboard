@@ -1,5 +1,14 @@
+import type { DossierProject } from './report-contract.js';
 import type { PocRecord } from './types.js';
-export declare function buildReportHtml(intent: 'new' | 'progress', records: readonly PocRecord[], now?: Date): string;
+/**
+ * Build one collection form.
+ *
+ * `dossier` is the project's read-only second page. It is optional because the
+ * two callers differ: the Host always has the ledger and passes it, while a
+ * blank new-project form has no project to describe. A `null` dossier is also
+ * legal — the page then shows "档案暂不可用" rather than a half-rendered one.
+ */
+export declare function buildReportHtml(intent: 'new' | 'progress', records: readonly PocRecord[], now?: Date, dossier?: DossierProject | null): string;
 /**
  * The suggested download name for one form file.
  *

@@ -1,18 +1,29 @@
 /**
- * The stylesheet for the POC 3.2 report page and its return receipt.
+ * The stylesheet for the POC 3.2 report page.
  *
- * This is a plain string on purpose: the page is a single offline HTML file, so
- * there is nothing to import and no build-time asset to reference. The Host
- * embeds it in a `<style>` element; {@link REPORT_PAGE_SCRIPT} reads the same
- * bytes back out of the document when it builds the return receipt, so the page
- * and the receipt cannot drift apart.
+ * ## Two screens, one document
  *
- * Constraints:
- * - No `@import`, no remote font, no remote image: the file has to open from
- *   `file://` on a locked-down laptop with no network.
- * - Every selector is prefixed `rp-` so it cannot collide with the Host shell.
- * - Only the interactive page lives here. Saving writes the same document back
- *   with the colleague's answers embedded, so there is no second "receipt"
- *   style sheet to keep in sync.
+ * The page is one HTML file with two screens: the worksheet the colleague fills
+ * in, and a read-only dossier of the project. The top bar carries a two-tab
+ * switcher; only one screen is displayed at a time.
+ *
+ * The visual split is the point, not decoration. Everything the colleague may
+ * EDIT sits on a white sheet with visible input boxes; everything they may only
+ * READ sits on the second screen, which has no inputs at all. The previous
+ * design mixed both in one column of bordered cards, and the practical result
+ * was that nobody could tell which boxes were theirs to fill.
+ *
+ * ## Everything is scoped under `.rp-app`
+ *
+ * The document is opened from `file://` and shares a machine with nothing else,
+ * but the generated page still owns only its own `main#app` element. Scoping
+ * every selector keeps that boundary honest and makes the stylesheet safe to
+ * embed next to any other content in the same file.
+ *
+ * ## No external resources
+ *
+ * Fonts are named, never fetched: a `file://` page that requests a webfont gets
+ * a blocked request and a flash of fallback text on a colleague's laptop with no
+ * network. The stacks below degrade to the platform's own Chinese faces.
  */
 export declare const REPORT_STYLE: string;
