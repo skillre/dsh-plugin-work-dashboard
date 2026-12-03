@@ -715,10 +715,12 @@ export type PocResult<T> =
   | { ok: false; error: { code: string; message: string; details: Record<string, unknown> } }
 
 /**
- * What the colleague is doing with a form.
+ * Legacy wire values for the retired `intent` field.
  *
- * Mirrors `FormIntent` in `form.ts`, restated here so the transport contract
- * does not depend on the generator module.
+ * The dialog only ever produces `new` or `progress`, and the Host no longer
+ * reads this field at all — `mode` alone decides the document. The three values
+ * stay typed because a browser tab holding an older Client bundle still sends
+ * them, and the request schema must accept that rather than fail the export.
  */
 export type FormIntentKind = 'new' | 'supplement' | 'progress'
 

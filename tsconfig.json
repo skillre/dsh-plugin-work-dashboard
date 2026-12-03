@@ -14,6 +14,6 @@
     "types": ["node", "vitest/globals"]
   },
   "include": ["src/**/*.ts", "tests/**/*.ts"],
-  "exclude": ["tests/form.spec.ts", "tests/report.spec.ts", "tests/view.spec.tsx",
+  "exclude": ["tests/report.spec.ts", "tests/view.spec.tsx",
     "tests/browser-text.spec.tsx", "tests/jsdom.d.ts"]
 }

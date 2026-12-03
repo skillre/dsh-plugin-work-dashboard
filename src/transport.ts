@@ -48,12 +48,12 @@ export interface ConsoleActions {
   /**
    * Build the collection form for one batch.
    *
-   * `intent` decides how much of the page is editable: `new` registers a
-   * project, `supplement` fills in the current stage, `progress` appends one
-   * round. It defaults from `mode` when omitted, so an older caller keeps
-   * working.
+   * `mode` is the whole contract: `blank` is the new-project form and `fill`
+   * appends one round to each named project. There is no separate intent on the
+   * wire — the retired `supplement` intent had no caller, and a second
+   * parameter that merely restated `mode` was dropped by the Host anyway.
    */
-  exportForm(mode: 'fill' | 'blank', pocIds: readonly string[], intent?: 'new' | 'supplement' | 'progress'): Promise<ExportFormResult>
+  exportForm(mode: 'fill' | 'blank', pocIds: readonly string[]): Promise<ExportFormResult>
 }
 
 const envelopeSchema = z.object({
@@ -76,8 +76,9 @@ const requestSchema = z.discriminatedUnion('action', [
   z.object({
     action: z.literal('export-form'),
     mode: z.union([z.literal('fill'), z.literal('blank')]),
-    // Optional so a stale Client bundle (already loaded in a browser tab) keeps
-    // working; the Host falls back to deriving it from `mode`.
+    // Tolerated, never read: a browser tab still holding the previously loaded
+    // Client bundle sends this field, and rejecting it would fail an export the
+    // user asked for. `mode` alone decides what the form contains.
     intent: z.union([z.literal('new'), z.literal('supplement'), z.literal('progress')]).optional(),
     // Bounded: a form is meant for a batch a colleague will actually fill in,
     // and an unbounded list would let one request build a thousands-project
@@ -127,7 +128,7 @@ async function dispatch(actions: ConsoleActions, request: PocRequest, signal: Ab
     case 'timeline':
       return actions.timeline()
     case 'export-form':
-      return actions.exportForm(request.mode, request.pocIds, request.intent)
+      return actions.exportForm(request.mode, request.pocIds)
   }
 }
 

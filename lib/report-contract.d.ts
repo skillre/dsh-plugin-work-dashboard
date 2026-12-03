@@ -130,10 +130,10 @@ export declare const reportSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
             amount_wan: z.ZodOptional<z.ZodNumber>;
             poc_type: z.ZodOptional<z.ZodEnum<{
                 大体量项目: "大体量项目";
-                SDL: "SDL";
-                ACG: "ACG";
                 AI安全: "AI安全";
                 保护AI: "保护AI";
+                ACG: "ACG";
+                SDL: "SDL";
                 虚拟化: "虚拟化";
             }>>;
             exec_sponsor: z.ZodOptional<z.ZodString>;

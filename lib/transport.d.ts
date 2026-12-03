@@ -45,12 +45,12 @@ export interface ConsoleActions {
     /**
      * Build the collection form for one batch.
      *
-     * `intent` decides how much of the page is editable: `new` registers a
-     * project, `supplement` fills in the current stage, `progress` appends one
-     * round. It defaults from `mode` when omitted, so an older caller keeps
-     * working.
+     * `mode` is the whole contract: `blank` is the new-project form and `fill`
+     * appends one round to each named project. There is no separate intent on the
+     * wire — the retired `supplement` intent had no caller, and a second
+     * parameter that merely restated `mode` was dropped by the Host anyway.
      */
-    exportForm(mode: 'fill' | 'blank', pocIds: readonly string[], intent?: 'new' | 'supplement' | 'progress'): Promise<ExportFormResult>;
+    exportForm(mode: 'fill' | 'blank', pocIds: readonly string[]): Promise<ExportFormResult>;
 }
 /**
  * Build the exact route Connection registers; every failure stays inside the

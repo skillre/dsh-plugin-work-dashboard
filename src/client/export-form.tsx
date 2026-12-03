@@ -12,8 +12,9 @@
  * ## What it does
  *
  * Asks the Host for the generated document, then hands the browser a Blob. The
- * generation itself lives on the Host (`src/form.ts`) because it needs the YAML
- * serializer; this module owns only the selection and the download.
+ * generation itself lives on the Host (`src/report-form.ts`) because it needs
+ * the ledger's display projection; this module owns only the selection and the
+ * download.
  *
  * Saving uses an object URL with a real `download` name, and revokes it on the
  * next tick: a leaked object URL keeps the whole document in memory for the
@@ -128,7 +129,7 @@ export function ExportFormDialog({ api, projects, t, onClose, onError }: {
     setBusy(true)
     try {
       const mode = intent === 'new' ? 'blank' : 'fill'
-      const result = await api.exportForm(mode, mode === 'blank' ? [] : selectedIds, intent)
+      const result = await api.exportForm(mode, mode === 'blank' ? [] : selectedIds)
       const files = Array.isArray(result.files) ? result.files : []
       if (files.length === 0) throw new Error(t('exportFailed'))
       for (const [index, file] of files.entries()) {

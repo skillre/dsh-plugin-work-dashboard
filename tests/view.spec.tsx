@@ -338,10 +338,10 @@ function makeApi(options: {
   refreshed?: Snapshot
   detailRecord?: ProjectDetail
   failRefresh?: string
-} = {}): ClientApi & { refreshCalls: number; lastExport?: { mode: string; pocIds: string[]; intent?: string } } {
+} = {}): ClientApi & { refreshCalls: number; lastExport?: { mode: string; pocIds: string[] } } {
   const api = {
     refreshCalls: 0,
-    lastExport: undefined as { mode: string; pocIds: string[]; intent?: string } | undefined,
+    lastExport: undefined as { mode: string; pocIds: string[] } | undefined,
     async list() {
       return options.initial ?? snapshot()
     },
@@ -395,16 +395,16 @@ function makeApi(options: {
         silentProjects: [{ pocId: 'POC-2026-002', pocName: '某某集团办公网改造' }],
       }
     },
-    async exportForm(mode: string, pocIds: readonly string[], intent?: string) {
-      // The dialog decides the mode from the intent, so the test observes both.
-      api.lastExport = { mode, pocIds: [...pocIds], ...(intent === undefined ? {} : { intent }) }
+    async exportForm(mode: string, pocIds: readonly string[]) {
+      // The dialog decides the mode from the intent, so the test observes it.
+      api.lastExport = { mode, pocIds: [...pocIds] }
       const files = mode === 'blank'
         ? [{ html: '<html></html>', fileName: '新建项目_2026-12-01.html', projectCount: 0, pocId: null }]
         : pocIds.map((pocId) => ({ html: '<html></html>', fileName: `${pocId}.html`, projectCount: 1, pocId }))
       return { files, fileCount: files.length, projectCount: pocIds.length }
     },
   }
-  return api as unknown as ClientApi & { refreshCalls: number; lastExport?: { mode: string; pocIds: string[]; intent?: string } }
+  return api as unknown as ClientApi & { refreshCalls: number; lastExport?: { mode: string; pocIds: string[] } }
 }
 
 /** Render the page and wait for the initial load to settle. */
@@ -799,10 +799,10 @@ describe('export form', () => {
     await waitFor(() => expect(api.lastExport).toBeDefined())
     expect(api.lastExport?.mode).toBe('blank')
     expect(api.lastExport?.pocIds).toEqual([])
-    expect(api.lastExport?.intent).toBe('new')
   })
 
-  it('passes the chosen intent through to the Host', async () => {
+  it('maps the progress intent to a fill request', async () => {
+    // The dialog's intent is UI state; only the derived mode reaches the wire.
     const api = makeApi()
     await renderPage(api)
     fireEvent.click(screen.getByRole('button', { name: '导出表单' }))
@@ -810,7 +810,6 @@ describe('export form', () => {
     fireEvent.click(screen.getByRole('button', { name: '全选' }))
     fireEvent.click(screen.getByRole('button', { name: '生成表单文件' }))
     await waitFor(() => expect(api.lastExport).toBeDefined())
-    expect(api.lastExport?.intent).toBe('progress')
     expect(api.lastExport?.mode).toBe('fill')
   })
 

@@ -134,8 +134,8 @@ describe('the exact route', () => {
   })
 
   it('answers export-form with one generated document per project', async () => {
-    // The generator lives on the Host because it needs the YAML serializer;
-    // the route only has to forward the mode and the ids.
+    // The generator lives on the Host because it needs the ledger's display
+    // projection; the route only has to forward the mode and the ids.
     const seen: Array<{ mode: string; pocIds: readonly string[] }> = []
     const route = createExecuteRoute(actions({
       async exportForm(mode, pocIds) {
@@ -148,6 +148,16 @@ describe('the exact route', () => {
     expect((body.result as { ok: boolean }).ok).toBe(true)
     expect((body.result as { value: { files: Array<{ fileName: string }> } }).value.files[0]?.fileName).toBe('POC-2026-001.html')
     expect(seen).toEqual([{ mode: 'fill', pocIds: ['POC-2026-001'] }])
+  })
+
+  it('still accepts a legacy intent field from a stale browser tab', async () => {
+    // A tab loaded before the intent was removed from the wire keeps sending it.
+    // Rejecting the request would fail an export the user asked for, so the
+    // field is tolerated and ignored: `mode` alone decides the document.
+    const route = createExecuteRoute(actions())
+    const response = await route.fetch(request({ action: 'export-form', mode: 'fill', pocIds: ['POC-2026-001'], intent: 'progress' }))
+    const body = await envelopeOf(response)
+    expect((body.result as { ok: boolean }).ok).toBe(true)
   })
 
   it('rejects an export-form request with an unknown mode', async () => {
