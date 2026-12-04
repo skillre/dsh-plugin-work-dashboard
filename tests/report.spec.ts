@@ -217,6 +217,30 @@ describe('real standalone form script ↔ saved form file ↔ import', () => {
     } finally { t.close() }
   })
 
+  it('reopens a saved form with the same plan-external row count', async () => {
+    // Section 3 opens with one standing blank row so there is a field to type in.
+    // Reopening a saved file must restore the saved rows, not stack them on top of
+    // that boot-time placeholder — otherwise every reopen adds a blank row.
+    const t = boot(buildReportHtml('progress', [seed], now))
+    try {
+      t.fill('[data-role="round"][data-field="type"]', 'Checkpoint')
+      t.fill('[data-role="round"][data-field="change"]', '证据补充')
+      const card = t.node('.rp-item')
+      t.node('[data-value="已完成"]', card).click()
+      t.fill('[data-role="line-actual"]', '实际做到', card)
+      t.node('[data-role="plans-choice"][data-value="none"]').click()
+      t.node('[data-act="save"]').click()
+      expect(t.errors).toEqual([])
+      expect(t.blobs).toHaveLength(1)
+      const saved = await t.blobs[0]!.text()
+      const reopened = boot(saved)
+      try {
+        expect(reopened.errors).toEqual([])
+        expect(reopened.doc.querySelectorAll('#rp-extras .rp-item')).toHaveLength(1)
+      } finally { reopened.close() }
+    } finally { t.close() }
+  })
+
   it('saves a new-project form without any first round', async () => {
     const t = boot(buildReportHtml('new', [], now))
     try {

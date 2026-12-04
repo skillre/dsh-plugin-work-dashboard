@@ -1060,10 +1060,22 @@ function reportPage(): void {
       var line = at(ws.lines, j)
       if (!line.editableTitle && at(byPlan, line.planId)) applyLineFields(ws, line, at(byPlan, line.planId))
     }
-    for (var k = 0; k < extras.length && k < 100; k += 1) {
-      var extra = makeExtraLine(ws)
-      applyLineFields(ws, extra, at(extras, k))
-      ws.lines.push(extra)
+    // Plan-external rows: the boot workspace already carries one blank row so the
+    // section opens with a field to type in, but that row is UI, not saved state.
+    // Replacing it with the saved rows is what keeps the count stable across
+    // reloads — appending would leave the placeholder in place and add the saved
+    // rows on top of it, so every reopen (or refresh) grew the list by one.
+    if (extras.length) {
+      var kept: LineState[] = []
+      for (var m = 0; m < ws.lines.length; m += 1) {
+        if (!at(ws.lines, m).editableTitle) kept.push(at(ws.lines, m))
+      }
+      for (var k = 0; k < extras.length && k < 100; k += 1) {
+        var extra = makeExtraLine(ws)
+        applyLineFields(ws, extra, at(extras, k))
+        kept.push(extra)
+      }
+      ws.lines = kept
     }
 
     var savedPlans = Array.isArray(saved.plans) ? saved.plans : []
@@ -1192,7 +1204,8 @@ function reportPage(): void {
       box.appendChild(card)
       noticesRendered[notice.id] = true
     }
-    app.insertBefore(box, app.firstChild)
+    var top = app.querySelector('.rp-top')
+    app.insertBefore(box, top ? top.nextSibling : app.firstChild)
   }
 
   var toastNode: any = null
@@ -1684,11 +1697,7 @@ function reportPage(): void {
       setText(tab, at(names, i))
       // A new-project form has no ledger record to describe, so the dossier tab
       // is disabled rather than opening an empty page.
-      if (i === 1 && dossier === null) {
-        tab.disabled = true
-        tab.style.opacity = '0.45'
-        tab.style.cursor = 'not-allowed'
-      }
+      if (i === 1 && dossier === null) tab.disabled = true
       tabs.appendChild(tab)
     }
     right.appendChild(tabs)
@@ -2573,7 +2582,6 @@ function reportPage(): void {
     head.appendChild(eyebrowLine('项目档案', when, '02 / 02'))
 
     var h1 = el('h1', 'rp-h1')
-    h1.style.fontSize = '34px'
     setText(h1, d.name || d.pocId)
     head.appendChild(h1)
 
@@ -2990,10 +2998,12 @@ function reportPage(): void {
     clearNode(app)
     fieldRefs = {}
     noticesRendered = {}
-    if (notices.length) app.appendChild(renderNoticesBox())
 
     var ws = activeWorkspace()
     app.appendChild(renderTopBar(ws))
+    // Notices sit under the chrome, above the sheet: a restored-draft banner is
+    // news about the document, not a third bar stacked on top of the window.
+    if (notices.length) app.appendChild(renderNoticesBox())
 
     var worksheet = el('main', 'rp-screen' + (state.screen === 1 ? ' is-on' : ''))
     worksheet.id = 'rp-screen-1'
@@ -3084,7 +3094,7 @@ function reportPage(): void {
 
     if (onDossier) {
       setText(main, '正在查看项目档案（只读）')
-      main.style.color = '#F2F6F3'
+      main.style.color = 'var(--ink)'
       setText(sub, '所有修改都在第 1 页；这一页的内容不会随填写改变')
       return
     }
@@ -3093,18 +3103,18 @@ function reportPage(): void {
     // would be true of the validator and false of the situation.
     if (untouched) {
       setText(main, '请先填写本轮进展')
-      main.style.color = '#F2F6F3'
+      main.style.color = 'var(--ink)'
       setText(sub, '至少填一条实际结果；什么也没发生就勾选「本轮无实质进展」')
       return
     }
     if (issues.length === 0) {
       setText(main, '可以保存了')
-      main.style.color = '#8EE2B8'
+      main.style.color = 'var(--mint)'
       setText(sub, justExported ? '已保存；把这份文件发回即可' : '保存后这份文件就带着本轮内容，发回即可')
       return
     }
     setText(main, '还差 ' + issues.length + ' 项才能保存')
-    main.style.color = '#F2F6F3'
+    main.style.color = 'var(--ink)'
     var parts: string[] = []
     for (var i = 0; i < issues.length && parts.length < 2; i += 1) parts.push(at(issues, i).message)
     setText(sub, parts.join(' · ') + (issues.length > 2 ? ' 等' : ''))
