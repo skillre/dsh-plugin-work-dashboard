@@ -70,6 +70,10 @@ html,body{
   font-family:var(--sans); font-size:13px; line-height:1.5;
   -webkit-font-smoothing:antialiased; -moz-osx-font-smoothing:grayscale;
 }
+/* The hidden attribute must win over the display rules below: a flex button with
+   display set ignores it, which left controls visible when the page meant to hide
+   them (the "add plan" link while the plan group was closed). */
+[hidden]{display:none!important}
 .rp-app{
   background:var(--canvas);
   padding-bottom:88px; margin:0;
@@ -184,17 +188,6 @@ p.rp-hint{font-size:12px;line-height:1.7;color:var(--ink3)}
 .rp-box input::placeholder,.rp-box textarea::placeholder{color:var(--ink4)}
 .rp-err{color:var(--stop);font-size:11px;padding-top:5px}
 .rp-err-general{display:block;padding:0 0 10px}
-
-.rp-evrow{display:flex;align-items:center;gap:10px;padding:9px 12px;background:rgba(255,255,255,.035);border:1px solid var(--line2);border-radius:8px;margin-bottom:8px}
-.rp-evrow.is-error{border-color:var(--stop);background:var(--stop-soft)}
-.rp-evrow svg{flex:none;color:var(--ink3)}
-/* The row is a flex line: the base sheet gives inputs and selects width:100%,
-   which in a flex row let the type select claim the whole line and squash the
-   evidence-title input to zero width. Both go back to auto and share the row. */
-.rp-evrow input{font-size:12px;width:auto;flex:1 1 auto;min-width:0}
-.rp-evrow .rp-evtype{font-size:10px;color:var(--ink3);background:rgba(255,255,255,.06);padding:2px 7px;border-radius:999px;flex:none;border:0;cursor:pointer;width:auto}
-.rp-icobtn{display:flex;align-items:center;justify-content:center;width:20px;height:20px;color:var(--ink4);border-radius:6px;flex:none}
-.rp-icobtn:hover{background:var(--stop-soft);color:var(--stop)}
 .rp-addline{display:inline-flex;align-items:center;gap:5px;font-size:11px;font-weight:500;color:var(--accent-deep);padding:2px 0}
 .rp-addline:hover{color:var(--accent)}
 
@@ -207,7 +200,6 @@ p.rp-hint{font-size:12px;line-height:1.7;color:var(--ink3)}
 .rp-chip svg{flex:none}
 
 .rp-collapsed{display:flex;align-items:center;gap:14px;padding:12px 16px;border-bottom:1px solid var(--line2);flex-wrap:wrap}
-.rp-collapsed.is-blank{border-bottom:0;padding-bottom:2px}
 .rp-collapsed .rp-box{flex:1 1 200px}
 .rp-collapsed .rp-box input{font-size:12px;color:var(--ink4)}
 .rp-mini{display:inline-flex;align-items:center;gap:5px;padding:5px 9px;flex:none;border:1px solid var(--line);border-radius:7px;background:rgba(255,255,255,.04);font-size:10.5px;color:var(--ink2);transition:background-color .2s,border-color .2s,color .2s}
@@ -215,6 +207,14 @@ p.rp-hint{font-size:12px;line-height:1.7;color:var(--ink3)}
 .rp-mini svg{color:var(--ink3);flex:none}
 .rp-mini[data-n="1"]{border-color:var(--accent-line);background:var(--accent-soft);color:var(--accent-deep)}
 .rp-mini[data-n="1"] svg{color:var(--accent-deep)}
+.rp-plangoal.is-muted{color:var(--ink4)}
+.rp-planfoot{display:flex;align-items:center;gap:18px;padding-top:16px}
+/* Preview rows: one block per work item, so a line's answer and its customer
+   feedback read together instead of as one flat key/value table. */
+.rp-prev-item{padding-top:16px}
+.rp-prev-head{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.rp-prev-tag{font-family:var(--mono);font-size:10px;letter-spacing:.4px;color:var(--ink4);flex:none}
+.rp-prev-title{font-size:13px;font-weight:500;color:var(--ink);word-break:break-word}
 
 /* The "nothing happened this round" option.
    It is a statement about the whole round, not a chip in a row, so it owns the
@@ -283,13 +283,8 @@ p.rp-hint{font-size:12px;line-height:1.7;color:var(--ink3)}
 .rp-panelhead{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;gap:12px;flex-wrap:wrap}
 .rp-panelhead .rp-l{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .rp-panelhead .rp-stagecode{font-family:var(--mono);font-size:10.5px;letter-spacing:.8px;color:var(--ink2)}
-.rp-panelhead .rp-note{font-size:10.5px;color:var(--ink4)}
 .rp-panelhead .rp-count{font-family:var(--mono);font-size:10px;color:var(--ink4)}
 .rp-panel .rp-box{background:rgba(0,0,0,.18)}
-.rp-bullets{padding-top:14px;display:flex;flex-direction:column;gap:7px}
-.rp-bullet{display:flex;align-items:flex-start;gap:8px;font-size:11px;color:var(--ink3)}
-.rp-bullet svg{flex:none;margin-top:4px;color:var(--ink4)}
-
 /* ---------- dossier ---------- */
 .rp-lead{font-size:12.5px;color:var(--ink2);line-height:1.8;max-width:760px;padding-top:12px}
 .rp-stats{display:flex;padding-top:26px;flex-wrap:wrap;gap:16px 0}
@@ -352,6 +347,12 @@ p.rp-hint{font-size:12px;line-height:1.7;color:var(--ink3)}
 .rp-roundf{display:flex;align-items:center;gap:16px;padding-top:9px;font-size:10.5px;color:var(--ink3);flex-wrap:wrap}
 .rp-roundf .rp-ids{font-family:var(--mono);color:var(--accent-deep);letter-spacing:.4px}
 .rp-roundf i{width:3px;height:3px;border-radius:50%;background:var(--ink4);flex:none}
+/* Per-line customer feedback: the ledger keeps it on the line, so the dossier
+   prints it under the round with the work item it belongs to. */
+.rp-feedback{margin-top:10px;padding:10px 12px;background:rgba(255,255,255,.035);border:1px solid var(--line2);border-radius:8px;display:flex;flex-direction:column;gap:6px}
+.rp-fbrow{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
+.rp-fbtitle{flex:none;font-size:11px;color:var(--ink3)}
+.rp-fbtext{flex:1;min-width:200px;font-size:12px;color:var(--ink2);line-height:1.7;word-break:break-word}
 .rp-older{display:inline-flex;align-items:center;gap:8px;font-size:11px;color:var(--ink3);padding-top:16px}
 .rp-older:hover{color:var(--ink)}
 .rp-older svg{flex:none;transition:transform .2s}

@@ -340,11 +340,17 @@ export interface DossierRound {
     change: string;
     /** `实测 91.2% …` — the round's own words, already joined. */
     actual: string;
-    /** Structured lines when the round has them, else `[]`. */
+    /**
+     * Structured lines when the round has them, else `[]`. Customer feedback is
+     * carried per line because that is where the report payload puts it: a 3.2
+     * round may have a different conversation on every work item, and the ledger
+     * forbids round-level mirrors of line facts.
+     */
     lines: Array<{
         title: string;
         status: string;
         actual: string;
+        customer: string;
     }>;
     completion: string;
     evidenceCount: number;

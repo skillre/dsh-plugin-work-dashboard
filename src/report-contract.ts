@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto'
 import { z } from 'zod'
-import type { PocRecord, ProgressRecord } from './types.js'
+import { roundEvidence } from './progress.js'
+import type { PocRecord, ProgressLineRecord, ProgressRecord } from './types.js'
 
 export const LEDGER_VERSION = '3.2'
 export const REPORT_FORMAT = 'poc-report/1'
@@ -151,8 +152,13 @@ export interface DossierRound {
   change: string
   /** `实测 91.2% …` — the round's own words, already joined. */
   actual: string
-  /** Structured lines when the round has them, else `[]`. */
-  lines: Array<{ title: string; status: string; actual: string }>
+  /**
+   * Structured lines when the round has them, else `[]`. Customer feedback is
+   * carried per line because that is where the report payload puts it: a 3.2
+   * round may have a different conversation on every work item, and the ledger
+   * forbids round-level mirrors of line facts.
+   */
+  lines: Array<{ title: string; status: string; actual: string; customer: string }>
   completion: string
   evidenceCount: number
   /** `scn-01 · cri-02`, or `''`. */
@@ -238,13 +244,38 @@ function roundIds(entry: ProgressRecord): string {
   return list.join(' · ')
 }
 
+/** One line's customer conversation as one sentence, or `''`. */
+function lineCustomer(line: ProgressLineRecord): string {
+  const synced = one(line.customer?.synced_with)
+  const feedback = one(line.customer?.feedback)
+  const recognition = one(line.review?.recognition)
+  if (!synced && !feedback && !recognition) return ''
+  const who = synced ? `已同步 ${synced}` : '已同步'
+  const said = feedback || recognition
+  return said ? `${who} · ${said}` : who
+}
+
+/** Every scenario/criterion the round's lines touched, once each. */
+function lineIds(lines: ProgressLineRecord[]): string {
+  const ids: string[] = []
+  for (const line of lines) {
+    for (const id of [...(line.scenario_ids ?? []), ...(line.criteria_ids ?? [])]) {
+      const value = one(id)
+      if (value !== '' && !ids.includes(value)) ids.push(value)
+    }
+  }
+  return ids.join(' · ')
+}
+
 /** Flatten one round for the dossier list. */
 export function dossierRound(entry: ProgressRecord): DossierRound {
   const seq = Number.isSafeInteger(entry.seq) && (entry.seq ?? 0) > 0 ? String(entry.seq) : ''
-  const lines = (entry.lines ?? []).map((line) => ({
+  const records = Array.isArray(entry.lines) ? entry.lines : []
+  const lines = records.map((line) => ({
     title: one(line.title),
     status: one(line.status),
     actual: one(line.actual),
+    customer: lineCustomer(line),
   }))
   return {
     seq,
@@ -254,9 +285,13 @@ export function dossierRound(entry: ProgressRecord): DossierRound {
     actual: structuredSummary(entry) || one(entry.actual),
     lines,
     completion: one(entry.completion),
-    evidenceCount: Array.isArray(entry.evidence) ? entry.evidence.length : 0,
-    ids: roundIds(entry),
-    customer: roundCustomer(entry),
+    // 3.2 rounds keep evidence and links on their lines; the round-level mirrors
+    // are forbidden by the ledger contract, so reading them showed 0 forever.
+    evidenceCount: roundEvidence(entry).length,
+    ids: records.length ? lineIds(records) : roundIds(entry),
+    // Round-level customer only exists on legacy (3.1) rounds. On 3.2 rounds the
+    // conversation belongs to each line and the page prints it there.
+    customer: records.length ? '' : roundCustomer(entry),
   }
 }
 

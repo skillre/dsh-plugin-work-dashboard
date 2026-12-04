@@ -217,17 +217,33 @@ describe('real standalone form script ↔ saved form file ↔ import', () => {
     } finally { t.close() }
   })
 
-  it('reopens a saved form with the same plan-external row count', async () => {
-    // Section 3 opens with one standing blank row so there is a field to type in.
-    // Reopening a saved file must restore the saved rows, not stack them on top of
-    // that boot-time placeholder — otherwise every reopen adds a blank row.
+  it('adds a plan-external row on demand and reopens with the same count', async () => {
+    // Section 3 no longer seeds a blank row: it opens empty, one button adds a
+    // row already expanded, and reopening a saved file must restore exactly the
+    // saved rows — the old boot placeholder was what made every reopen grow the
+    // list by one.
     const t = boot(buildReportHtml('progress', [seed], now))
     try {
+      expect(t.doc.querySelectorAll('#rp-extras .rp-item')).toHaveLength(0)
       t.fill('[data-role="round"][data-field="type"]', 'Checkpoint')
       t.fill('[data-role="round"][data-field="change"]', '证据补充')
       const card = t.node('.rp-item')
       t.node('[data-value="已完成"]', card).click()
       t.fill('[data-role="line-actual"]', '实际做到', card)
+      t.node('[data-act="add-line"]').click()
+      const extras = t.doc.querySelectorAll('#rp-extras .rp-item')
+      expect(extras).toHaveLength(1)
+      const extra = extras[0] as HTMLElement
+      expect(extra.className).toContain('is-open')
+      expect(extra.querySelector('[data-role="line-title"]')).toBeTruthy()
+      expect(extra.querySelector('[data-role="line-status"]')).toBeTruthy()
+      expect(extra.querySelector('[data-role="customer-feedback"]')).toBeTruthy()
+      // Evidence is no longer collected by the form.
+      expect(extra.querySelector('[data-role="ev-title"]')).toBeNull()
+      expect(extra.textContent).not.toContain('证据')
+      t.fill('[data-role="line-title"]', '计划外培训', extra)
+      t.node('[data-value="进行中"]', extra).click()
+      t.fill('[data-role="line-actual"]', '范围已沟通', extra)
       t.node('[data-role="plans-choice"][data-value="none"]').click()
       t.node('[data-act="save"]').click()
       expect(t.errors).toEqual([])
@@ -237,7 +253,54 @@ describe('real standalone form script ↔ saved form file ↔ import', () => {
       try {
         expect(reopened.errors).toEqual([])
         expect(reopened.doc.querySelectorAll('#rp-extras .rp-item')).toHaveLength(1)
+        expect(reopened.doc.querySelector('#rp-extras')!.textContent).toContain('计划外培训')
       } finally { reopened.close() }
+    } finally { t.close() }
+  })
+
+  it('collapses an empty plan-external row by removing it', () => {
+    const t = boot(buildReportHtml('progress', [seed], now))
+    try {
+      t.node('[data-act="add-line"]').click()
+      expect(t.doc.querySelectorAll('#rp-extras .rp-item')).toHaveLength(1)
+      t.node('[data-act="close-line"]').click()
+      expect(t.doc.querySelectorAll('#rp-extras .rp-item')).toHaveLength(0)
+    } finally { t.close() }
+  })
+
+  it('shows customer feedback, not evidence, in the pre-save preview', () => {
+    const t = boot(buildReportHtml('progress', [seed], now))
+    try {
+      const card = t.node('.rp-item')
+      t.node('[data-value="已完成"]', card).click()
+      t.fill('[data-role="line-actual"]', '测试项已记录', card)
+      t.node('.rp-mini[data-part="customer"]', card).click()
+      t.fill('[data-role="customer-synced"]', '李工')
+      t.fill('[data-role="customer-feedback"]', '客户当场认可结果')
+      t.node('#rp-preview-btn').click()
+      const modal = t.doc.querySelector('#rp-modal-body')!
+      expect(modal.textContent).toContain('客户反馈')
+      expect(modal.textContent).toContain('客户当场认可结果')
+      expect(modal.textContent).toContain('已同步 李工')
+      expect(modal.textContent).toContain('plan-abcd')
+      expect(modal.textContent).not.toContain('证据')
+    } finally { t.close() }
+  })
+
+  it('saves from the preview dialog when the form is complete', async () => {
+    const t = boot(buildReportHtml('progress', [seed], now))
+    try {
+      const card = t.node('.rp-item')
+      t.node('[data-value="已完成"]', card).click()
+      t.fill('[data-role="line-actual"]', '做完了', card)
+      t.fill('[data-role="round"][data-field="type"]', 'Checkpoint')
+      t.fill('[data-role="round"][data-field="change"]', '证据补充')
+      t.node('[data-role="plans-choice"][data-value="none"]').click()
+      t.node('#rp-preview-btn').click()
+      t.node('.rp-modalactions .rp-btn.is-dark').click()
+      expect(t.errors).toEqual([])
+      expect(t.blobs).toHaveLength(1)
+      expect(t.downloads).toHaveLength(1)
     } finally { t.close() }
   })
 
@@ -257,6 +320,13 @@ describe('real standalone form script ↔ saved form file ↔ import', () => {
   })
 })
 
+  it('lets the hidden attribute win over display rules', () => {
+    // A flex button with `display` set ignores the hidden attribute; the add-plan
+    // link stayed visible while its group was closed, and clicking it did nothing
+    // visible. The sheet has to make the attribute authoritative.
+    expect(buildReportHtml('progress', [seed], now)).toContain('[hidden]{display:none!important}')
+  })
+
 describe('the two-screen dossier', () => {
   const withDossier = () => {
     const summary = { daysInStage: 18, stageSince: '2026-11-15', g0Conclusion: '', g0Complete: false, unverifiedCriteria: 2 }
@@ -273,6 +343,38 @@ describe('the two-screen dossier', () => {
     expect(dossier.gate0.whyCustomer).toBe('')
     expect(dossier.roundTotal).toBe(2)
     expect(dossier.gaps.stalled).toBe(true)
+  })
+
+  it('reads evidence, ids and customer feedback from the round lines, not round-level mirrors', () => {
+    // 3.2 keeps these facts on `lines[]` and forbids round-level copies. Reading
+    // the mirrors left every offline dossier saying "0 条证据" and dropping the
+    // customer conversation entirely, even though the ledger had both.
+    const lineRound = {
+      seq: 10, date: '2026-12-02', type: 'Checkpoint', change: '证据补充',
+      submission_id: '11111111-2222-4333-8444-555566667777',
+      lines: [{
+        plan_id: seedId, title: '验证上轮计划', status: '已完成', actual: '测试项已记录',
+        evidence: [{ title: '报告' }],
+        customer: { synced_with: '李工', feedback: '结果符合预期' },
+        scenario_ids: ['scn-01'],
+      }],
+      next_plans: [],
+    } as unknown as NonNullable<PocRecord['progress']>[number]
+    const project: PocRecord = { ...seed, progress: [seed.progress![0]!, lineRound] }
+    const summary = { daysInStage: 3, stageSince: '', g0Conclusion: '', g0Complete: false, unverifiedCriteria: 0 }
+    const dossier = buildDossier(project, summary)
+    const newest = dossier.rounds[0]!
+    expect(newest.evidenceCount).toBe(1)
+    expect(newest.ids).toBe('scn-01')
+    expect(newest.customer).toBe('')
+    expect(newest.lines[0]?.customer).toContain('结果符合预期')
+    const t = boot(buildReportHtml('progress', [project], now, dossier))
+    try {
+      const screen2 = t.node('#rp-screen-2')
+      expect(screen2.textContent).toContain('结果符合预期')
+      expect(screen2.textContent).toContain('证据 1 条')
+      expect(t.doc.querySelectorAll('#rp-screen-2 .rp-feedback')).toHaveLength(1)
+    } finally { t.close() }
   })
 
   it('keeps only the recent rounds and says how many were left out', () => {
@@ -408,7 +510,7 @@ describe('a project whose last round set no plans', () => {
       expect(row.textContent).toContain('本轮无实质进展')
       // The explanation sits under the title, so the row is readable at a glance.
       expect(t.node('.rp-noop .rp-noop-t').textContent).toBe('本轮无实质进展')
-      expect(t.node('.rp-noop .rp-noop-s').textContent).toContain('台账里会明确记成')
+      expect(t.node('.rp-noop .rp-noop-s').textContent).toContain('记录为「无实质进展」')
     } finally { t.close() }
   })
 
