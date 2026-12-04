@@ -117,8 +117,8 @@ export const CHARTS_CSS = `
 /* ---------- horizontal bar list ---------- */
 .wd-shell .barlist { display: flex; flex-direction: column; gap: 2px; }
 .wd-shell .barlist-row {
-  display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(40px, 1fr) 46px;
-  align-items: center; gap: 9px; width: 100%;
+  display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(40px, 1fr) 64px;
+  align-items: start; gap: 9px; width: 100%;
   padding: 4px 6px; border: 0; border-radius: 6px; background: transparent;
   font-family: inherit; text-align: left; cursor: default;
 }
@@ -128,13 +128,17 @@ export const CHARTS_CSS = `
 .wd-shell .barlist-text { display: flex; flex-direction: column; min-width: 0; }
 .wd-shell .barlist-label { font-size: 11.5px; line-height: 16px; color: var(--dsw-alias-label-primary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .wd-shell .barlist-note { font-size: 10px; line-height: 14px; color: var(--dsw-alias-label-tertiary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.wd-shell .barlist-track { height: 7px; border-radius: 4px; background: var(--wd-inset); overflow: hidden; }
+.wd-shell .barlist-track { height: 7px; margin-top: 5px; border-radius: 4px; background: var(--wd-inset); overflow: hidden; }
 .wd-shell .barlist-fill { display: block; height: 100%; border-radius: 4px; background: var(--wd-slate); opacity: .7; }
 .wd-shell .barlist-fill[data-tone="blue"] { background: var(--wd-primary); opacity: .9; }
 .wd-shell .barlist-fill[data-tone="green"] { background: var(--wd-green); opacity: .9; }
 .wd-shell .barlist-fill[data-tone="amber"] { background: var(--wd-amber); opacity: .9; }
 .wd-shell .barlist-fill[data-tone="red"] { background: var(--wd-red); opacity: .9; }
-.wd-shell .barlist-value { font-size: 11.5px; font-weight: 650; font-variant-numeric: tabular-nums; text-align: right; color: var(--dsw-alias-label-secondary); }
+.wd-shell .barlist-value {
+  font-size: 11.5px; line-height: 16px; font-weight: 650; font-variant-numeric: tabular-nums;
+  text-align: right; color: var(--dsw-alias-label-secondary);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
 
 /* ---------- radial meter ---------- */
 .wd-shell .radial { display: flex; flex-direction: column; align-items: center; gap: 3px; min-width: 0; }

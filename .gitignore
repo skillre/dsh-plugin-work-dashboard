@@ -17,10 +17,7 @@ Thumbs.db
 .idea/
 .vscode/
 
-# Verification artifacts: the isolated mount report lives in docs/evidence/, and
-# the browser harness scratch is never committed.
-verify-isolated-*.json
-verify-market-install.json
+# Browser harness scratch is never committed.
 .chrome-profile/
 .chrome-crash/
 .preview-url.txt

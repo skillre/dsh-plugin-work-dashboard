@@ -443,10 +443,23 @@ function PortfolioBand({ props }: { props: OverviewProps }): JSX.Element {
     tone: row.level === 'high' ? ('red' as const) : row.level === 'medium' ? ('amber' as const) : ('slate' as const),
   }))
 
-  // The band is context, so it must not own the first screen: it collapses to
-  // its header in one click, and the state is remembered for this session only
-  // (a persisted collapse would hide the portfolio from someone who forgot it).
-  const [collapsed, setCollapsed] = useState(false)
+  const dimensionFields = analysis.dimensions.reduce(
+    (sum, row) => ({ present: sum.present + row.present, total: sum.total + row.present + row.missing }),
+    { present: 0, total: 0 },
+  )
+
+  // The band is context, so it must not own the first screen on a laptop-sized
+  // window: there the project list is what the reader came for, so the band
+  // opens as a one-line summary and expands on demand. A genuinely roomy window
+  // can afford both, and the figures are shown directly. The state stays
+  // session-only on purpose (a persisted collapse would hide the portfolio from
+  // someone who forgot it).
+  const [collapsed, setCollapsed] = useState(() => {
+    if (typeof window === 'undefined' || !Number.isFinite(window.innerHeight)) return false
+    // Only a genuinely roomy window can show the six figures and the project
+    // list on one screen; otherwise the list wins and the band opens on demand.
+    return window.innerWidth < 1400 || window.innerHeight < 950
+  })
   return (
     <section className="pf-band" data-collapsed={collapsed} aria-label={t('bandTitle')}>
       <header className="pf-band-head">
@@ -491,7 +504,12 @@ function PortfolioBand({ props }: { props: OverviewProps }): JSX.Element {
         </div><div className="chart-block pf-block" data-span="4">
           <div className="chart-block-head">
             <h3 className="chart-block-title">{t('bandDims')}</h3>
-            <span className="chart-block-note">{t('bandDimsNote')}</span>
+            <span className="chart-block-note">
+              {format(t('bandDimsFoot'), { present: dimensionFields.present, total: dimensionFields.total })}
+              {dimensionFields.total === dimensionFields.present
+                ? null
+                : ` · ${format(t('coverageMissingNote'), { count: dimensionFields.total - dimensionFields.present })}`}
+            </span>
           </div>
           <div className="pf-radials">
             {analysis.dimensions.map((row) => (
@@ -607,7 +625,6 @@ export function OverviewPage(props: OverviewProps): JSX.Element {
         onClearFilters={props.onClearFilters}
       />
       <PortfolioBand props={props} />
-      <BudgetPanel projects={props.projects} analysis={props.analysis} t={t} />
       <div className="workspace-grid">
         <div className="primary-column">
           <div className="panel">
@@ -651,6 +668,7 @@ export function OverviewPage(props: OverviewProps): JSX.Element {
           ) : null}
         </div>
         <div className="secondary-column">
+          <BudgetPanel projects={props.projects} analysis={props.analysis} t={t} />
           <div className="panel">
             <div className="panel-header">
               <h2 className="panel-title">{t('blockerTitle')}</h2>

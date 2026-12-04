@@ -24,25 +24,29 @@
 export const OVERVIEW_CSS = `
 /* ---------- layout ---------- */
 .wd-shell .workspace-grid { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 16px; align-items: start; }
-@media (max-width: 1180px) { .wd-shell .workspace-grid { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 1020px) { .wd-shell .workspace-grid { grid-template-columns: minmax(0, 1fr); } }
 .wd-shell .primary-column, .wd-shell .secondary-column { min-width: 0; display: flex; flex-direction: column; gap: 16px; }
 .wd-shell .panel {
-  border: 1px solid var(--wd-hairline); border-radius: 12px;
+  border: 1px solid var(--wd-hairline); border-radius: 14px;
   background: var(--wd-surface); overflow: hidden;
   box-shadow: var(--wd-shadow-1);
 }
 .wd-shell .panel-header {
   display: flex; align-items: baseline; gap: 9px;
-  padding: 12px 18px 10px;
+  padding: 13px 16px 10px;
   border-bottom: 1px solid var(--wd-hairline);
-  background: linear-gradient(180deg, var(--wd-surface) 0%, var(--wd-inset) 150%);
+  background: transparent;
 }
-.wd-shell .panel-title { margin: 0; font-size: 13.5px; line-height: 20px; font-weight: 650; letter-spacing: -.005em; }
+.wd-shell .panel-title {
+  margin: 0; font-family: var(--wd-serif); font-size: 15px; line-height: 21px;
+  font-weight: 600; letter-spacing: -.005em; color: var(--wd-text);
+}
 .wd-shell .panel-kicker {
   margin-left: auto; font-size: 11px; color: var(--dsw-alias-label-tertiary);
   font-variant-numeric: tabular-nums;
-  padding: 1px 8px; border-radius: 20px;
-  background: var(--wd-inset); border: 1px solid var(--wd-hairline);
+  padding: 1px 8px; border-radius: 999px;
+  background: rgba(255, 255, 255, .06); border: 1px solid transparent;
+  font-size: 10px; letter-spacing: .02em;
 }
 .wd-shell .panel-body { padding: 0; }
 .wd-shell .panel-body.padded { padding: 13px 18px; }
@@ -57,18 +61,21 @@ export const OVERVIEW_CSS = `
 /* ---------- portfolio band ---------- */
 .wd-shell .pf-band {
   margin-bottom: 14px;
-  border: 1px solid var(--wd-hairline); border-radius: 12px;
+  border: 1px solid var(--wd-hairline); border-radius: 14px;
   background: var(--wd-surface);
   box-shadow: var(--wd-shadow-1);
   overflow: hidden;
 }
 .wd-shell .pf-band-head {
   display: flex; align-items: baseline; gap: 10px;
-  padding: 9px 16px 8px;
+  padding: 12px 16px 9px;
   border-bottom: 1px solid var(--wd-hairline);
-  background: linear-gradient(180deg, var(--wd-surface) 0%, var(--wd-inset) 150%);
+  background: transparent;
 }
-.wd-shell .pf-band-title { margin: 0; font-size: 13.5px; line-height: 20px; font-weight: 650; }
+.wd-shell .pf-band-title {
+  margin: 0; font-family: var(--wd-serif); font-size: 15px; line-height: 21px;
+  font-weight: 600; letter-spacing: -.005em; color: var(--wd-text);
+}
 .wd-shell .pf-band-note { margin-left: auto; font-size: 11px; color: var(--dsw-alias-label-tertiary); font-variant-numeric: tabular-nums; }
 .wd-shell .pf-grid {
   display: grid;
@@ -76,21 +83,21 @@ export const OVERVIEW_CSS = `
   gap: 1px;
   background: var(--wd-hairline);
 }
-@media (max-width: 1280px) { .wd-shell .pf-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media (max-width: 1000px) { .wd-shell .pf-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 @media (max-width: 860px) { .wd-shell .pf-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 560px) { .wd-shell .pf-grid { grid-template-columns: minmax(0, 1fr); } }
 /* Two strips, four blocks each. The band is context: it answers "where does the
    money sit" in about a third of the screen, then gets out of the way. An eight-column
    grid lets two wide figures and four list figures share exactly two rows. */
 .wd-shell .pf-block {
-  padding: 8px 12px 9px;
+  padding: 10px 12px 11px;
   background: var(--wd-surface);
   min-height: 0;
   justify-content: flex-start;
 }
 .wd-shell .pf-block[data-span="4"] { grid-column: span 4; }
 .wd-shell .pf-block[data-span="2"] { grid-column: span 2; }
-@media (max-width: 1280px) {
+@media (max-width: 1000px) {
   .wd-shell .pf-block[data-span="4"] { grid-column: span 4; }
   .wd-shell .pf-block[data-span="2"] { grid-column: span 2; }
 }
@@ -101,14 +108,26 @@ export const OVERVIEW_CSS = `
   .wd-shell .pf-block[data-span="4"], .wd-shell .pf-block[data-span="2"] { grid-column: span 1; }
 }
 @media (max-width: 720px) { .wd-shell .pf-block-wide { grid-column: span 1; } }
-.wd-shell .pf-radials { display: flex; gap: 8px; justify-content: space-between; padding: 2px 2px 0; }
+.wd-shell .pf-radials {
+  flex: 1 1 auto; display: flex; gap: 12px; justify-content: space-between;
+  align-items: center; padding: 2px 6px 0;
+}
+.wd-shell .pf-radials .radial-figure, .wd-shell .pf-radials .radial-figure svg { width: 72px; height: 72px; }
+.wd-shell .pf-radials .radial-value { font-size: 15px; }
+/* The stage-completion subfigure reads as a five/six-cell strip rather than a
+   list: in the band it is context under the funnel, and six stacked rows made
+   the whole band 80px taller than the figures beside it. */
+.wd-shell .pf-block .stage-progress { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px 10px; }
+.wd-shell .pf-block .stage-progress-row { display: flex; flex-direction: column; align-items: stretch; gap: 3px; min-width: 0; }
+.wd-shell .pf-block .stage-progress-label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wd-shell .pf-block .stage-progress-empty { font-size: 9.5px; line-height: 13px; color: var(--dsw-alias-label-tertiary); }
 /* Four rows fit exactly; the cap only protects against a deployment with many
    more orgs than this one, where the strip must not grow the band. */
 .wd-shell .pf-block[data-span="2"] .barlist { max-height: 168px; overflow: auto; scrollbar-width: thin; }
 .wd-shell .pf-collapse {
   display: inline-flex; align-items: center; gap: 4px;
   padding: 1px 7px; border-radius: 6px;
-  border: 1px solid var(--wd-hairline); background: var(--wd-inset);
+  border: 1px solid var(--wd-hairline); background: rgba(255, 255, 255, .06);
   font-size: 10px; line-height: 15px; color: var(--dsw-alias-label-tertiary);
   cursor: pointer; font-family: inherit; white-space: nowrap;
 }
@@ -147,22 +166,22 @@ export const OVERVIEW_CSS = `
   display: flex; flex-direction: column; gap: 9px;
   padding: 13px 14px 11px;
   border: 1px solid var(--wd-hairline); border-radius: 10px;
-  background: var(--wd-surface);
+  background: rgba(255, 255, 255, .045);
   cursor: pointer; min-width: 0;
-  transition: box-shadow .15s ease, border-color .15s ease, transform .15s ease;
+  transition: background-color 200ms ease-out, border-color 200ms ease-out;
 }
-.wd-shell .pcard:hover { box-shadow: var(--wd-shadow-2); border-color: var(--dsw-alias-border-l2); transform: translateY(-1px); }
+.wd-shell .pcard:hover { background: rgba(255, 255, 255, .07); border-color: var(--wd-hairline-strong); }
 .wd-shell .pcard:focus-visible { outline: 2px solid var(--wd-primary); outline-offset: 1px; }
 .wd-shell .pcard[data-selected="true"] {
-  border-color: var(--wd-primary);
-  box-shadow: 0 0 0 3px var(--wd-primary-soft), var(--wd-shadow-2);
+  background: var(--wd-primary-soft); border-color: rgba(10, 132, 255, .55);
+  box-shadow: none;
 }
 .wd-shell .pcard[data-closed="true"] { opacity: .82; }
 .wd-shell .pcard-head { display: flex; align-items: flex-start; gap: 8px; }
 .wd-shell .pcard-title-block { min-width: 0; flex: 1 1 auto; display: flex; flex-direction: column; gap: 1px; }
 .wd-shell .pcard-name {
-  font-size: 13.5px; line-height: 19px; font-weight: 650;
-  letter-spacing: -.005em; overflow-wrap: anywhere;
+  font-size: 13px; line-height: 19px; font-weight: 600;
+  letter-spacing: -.005em; overflow-wrap: anywhere; color: var(--wd-text);
   display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
 }
 .wd-shell .pcard-id {
@@ -170,8 +189,8 @@ export const OVERVIEW_CSS = `
   font-size: 10px; line-height: 15px; color: var(--dsw-alias-label-tertiary);
 }
 .wd-shell .pcard-badge {
-  flex: none; padding: 1px 7px; border-radius: 20px;
-  font-size: 10px; line-height: 15px; font-weight: 650; white-space: nowrap;
+  flex: none; padding: 1px 7px; border-radius: 999px;
+  font-size: 10px; line-height: 15px; font-weight: 600; white-space: nowrap;
 }
 .wd-shell .pcard-badge[data-tone="red"] { background: var(--wd-red-soft); color: var(--wd-red); }
 .wd-shell .pcard-badge[data-tone="amber"] { background: var(--wd-amber-soft); color: var(--wd-amber); }
@@ -192,7 +211,7 @@ export const OVERVIEW_CSS = `
 .wd-shell .pcard-progress {
   display: flex; flex-direction: column; gap: 1px;
   padding: 7px 9px; border-radius: 8px;
-  background: var(--wd-inset); border: 1px solid var(--wd-hairline);
+  background: rgba(0, 0, 0, .16); border: 1px solid var(--wd-hairline);
 }
 .wd-shell .pcard-progress-label {
   font-size: 9.5px; line-height: 14px; letter-spacing: .05em;
@@ -210,9 +229,9 @@ export const OVERVIEW_CSS = `
 .wd-shell .pcard-dim {
   display: flex; flex-direction: column; align-items: center; gap: 1px;
   padding: 3px 2px; border-radius: 6px; min-width: 0;
-  background: var(--wd-red-soft);
+  background: rgba(255, 69, 58, .10);
 }
-.wd-shell .pcard-dim[data-present="true"] { background: var(--wd-green-soft); }
+.wd-shell .pcard-dim[data-present="true"] { background: rgba(48, 209, 88, .10); }
 .wd-shell .pcard-dim-mark { font-size: 10.5px; line-height: 14px; font-weight: 650; color: var(--wd-red); }
 .wd-shell .pcard-dim[data-present="true"] .pcard-dim-mark { color: var(--wd-green); }
 .wd-shell .pcard-dim-label {
@@ -233,7 +252,7 @@ export const OVERVIEW_CSS = `
   flex: 1 1 0; min-width: 176px; max-width: 300px;
   display: flex; flex-direction: column; gap: 8px;
   padding: 10px 9px 12px; border-radius: 10px;
-  background: var(--wd-inset); border: 1px solid var(--wd-hairline);
+  background: rgba(0, 0, 0, .18); border: 1px solid var(--wd-hairline);
 }
 .wd-shell .pboard-column[data-empty="true"] { background: transparent; border-style: dashed; }
 .wd-shell .pboard-column-head { display: flex; flex-direction: column; gap: 3px; }
@@ -246,12 +265,12 @@ export const OVERVIEW_CSS = `
 .wd-shell .pboard-card {
   display: flex; flex-direction: column; gap: 3px;
   padding: 9px 10px; border-radius: 8px; width: 100%; text-align: left;
-  border: 1px solid var(--wd-hairline); background: var(--wd-surface);
+  border: 1px solid var(--wd-hairline); background: var(--wd-raised);
   cursor: pointer; font-family: inherit;
-  box-shadow: var(--wd-shadow-1);
-  transition: box-shadow .14s ease, border-color .14s ease;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .05);
+  transition: background-color 200ms ease-out, border-color 200ms ease-out;
 }
-.wd-shell .pboard-card:hover { box-shadow: var(--wd-shadow-2); border-color: var(--dsw-alias-border-l2); }
+.wd-shell .pboard-card:hover { background: #444447; border-color: var(--wd-hairline-strong); }
 .wd-shell .pboard-card[data-high="true"] { border-left: 3px solid var(--wd-red); }
 .wd-shell .pboard-card-name {
   font-size: 11.5px; line-height: 16px; font-weight: 600; color: var(--dsw-alias-label-primary);
@@ -286,7 +305,7 @@ export const OVERVIEW_CSS = `
   font-size: 10.5px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase;
   color: var(--dsw-alias-label-tertiary);
   border-bottom: 1px solid var(--wd-hairline);
-  background: var(--wd-inset);
+  background: rgba(0, 0, 0, .20);
 }
 .wd-shell .table-head th:first-child { padding-left: 16px; }
 .wd-shell .table-head th:last-child { padding-right: 16px; }
@@ -299,9 +318,9 @@ export const OVERVIEW_CSS = `
 .wd-shell .ptable-sort:hover { color: var(--wd-text); }
 .wd-shell .ptable-sort[data-active="true"] { color: var(--wd-primary); }
 .wd-shell .ptable-sort-arrow { font-size: 9.5px; }
-.wd-shell .project-row { border-bottom: 1px solid var(--wd-hairline); cursor: pointer; transition: background .1s ease; }
+.wd-shell .project-row { border-bottom: 1px solid var(--wd-hairline); cursor: pointer; transition: background-color 200ms ease-out; }
 .wd-shell .project-row:last-child { border-bottom: 0; }
-.wd-shell .project-row:hover { background: var(--wd-inset); }
+.wd-shell .project-row:hover { background: rgba(255, 255, 255, .04); }
 .wd-shell .project-row[data-selected="true"] { background: var(--wd-primary-soft); }
 .wd-shell .project-row:focus-visible { outline: 2px solid var(--wd-primary); outline-offset: -2px; }
 .wd-shell .project-row td { padding: 10px 12px; vertical-align: middle; }

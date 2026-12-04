@@ -305,10 +305,8 @@ export function BudgetPanel({ projects, analysis, t }: {
             const share = total === 0 ? 0 : row.value / total
             return (
               <div key={row.key} className="budget-org-row">
-                <span className="budget-org-name">
-                  {row.label}
-                  {row.note === undefined ? null : <span className="budget-org-system">{row.note}</span>}
-                </span>
+                <span className="budget-org-name">{row.label}</span>
+                <span className="budget-org-system">{row.note ?? ''}</span>
                 <InlineMeter value={row.value} max={total} tone="blue" />
                 <span className="budget-org-value">{Math.round(share * 100)}%</span>
               </div>

@@ -4,6 +4,8 @@
 
 Adds a **Work Dashboard** entry to the DSH left sidebar: a **multi-module** operations board that puts everything in flight in one place, so you can see what is moving before deciding what to fix. Only the first module, **POC Operations**, is implemented today.
 
+The interface uses the macOS vibrancy material: three greys, 1px separators, serif headings and one system accent; the toolbar, KPI strip, portfolio band, project list and right inspector share one spacing and hierarchy system. On a short or narrow window the band folds into a summary strip so the project list owns the first screen. The design source is [`design/poc-console-vibrancy.pen`](design/poc-console-vibrancy.pen).
+
 [中文](README.md)
 
 ## Why "multi-module"
@@ -15,9 +17,8 @@ Work Dashboard (plugin)
 └── POC Operations (module 1, the only implemented one)
     ├── KPI strip        total / in progress / budget / blocked / G0 passed + stage chips
     ├── Portfolio band   stage funnel (with in-stage completion) / system-company / type mix / amount concentration / dimension coverage / gap rules
-    ├── Budget panel     G0 passed / awaiting review / no amount, plus the system split and concentration
     ├── Projects         the same list, read three ways: cards · board · table
-    ├── Blockers         five sources merged and grouped by project: gap rules / stalled / no amount / no progress / no stage date
+    ├── Right inspector  budget buckets + system split / blockers merged from five sources
     ├── Project detail   stage-aware skeleton: basic info / worklist, then the blocks the current gate needs
     ├── Risk board       severity swimlanes + a distribution figure
     ├── Global timeline  grouped by month + a monthly distribution + the silent projects
@@ -79,7 +80,7 @@ The first screen answers "where is the money and the risk" before it answers "wh
 - **Dimension coverage**: four radial meters showing how much of the portfolio has each dimension.
 - **Gap rules fired**: which rules are happening systemically, not one finding at a time.
 
-The band collapses to its header in one click — it is context, and it must not own the screen. The project list is visible without scrolling at 1440×900.
+On a short or narrow window the band starts as a summary strip and expands on demand; a roomy window shows it directly. It is context, and it must not stand in front of the project list.
 
 ### Projects: one dataset, three readings
 
@@ -99,14 +100,16 @@ Grouped by **rule** rather than flattened: twelve rules across twenty-three proj
 
 ### Four dimensions and stages
 
-- **Four dimensions**: goal met, evidence, customer recognition, next step — **always four separate elements**, each with its own present/absent state, each tagged *derived* or *hand-filled* so it is clear which side supplied the value.
-- **Stage track**: a five-step G0→G4 rail. Completion comes from the ledger's own gate fields (`gate0.complete`, `plan.gate1.conclusion`, `plan.gate2.ready`, the newest `progress.gate3_2`, `outcome.achievement`), never inferred from the current stage position.
-- **Detail page** in two panes: a sticky project file on the left (name, amount, vertical stage track, four dimensions, gaps, people, prev/next), and a scrolling reading pane on the right where each section uses the shape its data deserves:
-  - **Progress stream** (the core): each entry is a card on a vertical timeline with a recognition-toned node, a goal→actual pair, scope chips, evidence as real anchors, customer sync and recognition, G3-1/G3-2, a completion meter parsed from the percentage, and a next-step block that says so when there is no next step.
-  - **Four dimensions**: four independent cards with their origin tags.
-  - **G0 meter**: a five-cell completeness meter (`tech_owner` is read from the identity block), with the two narrative fields rendered as prose.
-  - **Plan**: a criteria table, a numbered scenario list, and severity-marked risks.
-  - **Outcome**: three prose blocks plus a milestone callout that renders the missing next milestone as gap R11 — a red finding, not an empty field.
+- **Four dimensions**: goal met, evidence, customer recognition, next step — **always four separate elements**, each with its own present/absent state.
+- **Stage track**: a mini rail on cards and a five-tick compact rail in the table. Completion comes from the ledger's own gate fields (`gate0.complete`, `plan.gate1.conclusion`, `plan.gate2.ready`, the newest `progress.gate3_2`, `outcome.achievement`), never inferred from the current stage position.
+- **Detail page** opens with a sticky project banner (name, org, owner, amount, status, prev/next). Below it, two columns follow the current gate: the left holds the judgement blocks (the six G0 cards, criteria, scenarios), the right the project file (basic info, progress stream, risks); the next-step plan spans both columns at the end. The block order is fixed and nothing is folded away when the gate changes:
+  - **Gate 0 judgement**: six cards for why the customer tests, why we test, the post-test decision, the decision chain, competitors and the G0 review; a missing answer is named on the card.
+  - **Success criteria**: metric, baseline, target and status in five columns; the empty state says what to add.
+  - **Verification scenarios**: a numbered list; open one to see the evidence and customer sync attached to it.
+  - **Basic information**: company, system, department, owner, sales, customer technical owner, business decision maker, amount, decision chain and post-test decision; missing values are stated.
+  - **Progress stream**: one compact timeline row per round with goal→actual, scope chips, evidence, customer sync/recognition and the next step; an explicit empty state when there is none.
+  - **Risks**: severity and mitigation; an empty register is called out as the easiest thing to forget.
+  - **Next actions**: spans both columns at the end; a missing next step is named as the most valuable gap.
 
 ### Enhanced views
 
@@ -209,7 +212,6 @@ Browser verification **only against an owned, disposable, non-Desktop profile**:
 
 ```sh
 node scripts/ui-preview.mjs        # boots a bounded Web instance and writes .preview-url.txt
-node scripts/ui-verify.mjs         # browser assertions + docs/evidence/ screenshots
 ```
 
 `ui-preview.mjs` stops its processes and deletes the isolated root it created. The scripts point `cacheRoot` inside the isolated profile and **never touch your real `~/.dsh/cache`**.

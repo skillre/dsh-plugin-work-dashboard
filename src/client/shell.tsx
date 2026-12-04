@@ -781,14 +781,31 @@ export function WorkDashboardPage({ api, locale, t }: WorkDashboardPageProps): J
         <div className="page">
           {page.kind === 'overview' ? (
             <>
-              <div className="module-rail">
-                <button type="button" className="module-tab" data-active="true" title={t('modulePocHint')}>
-                  <span className="module-tab-dot" />
-                  {t('modulePoc')}
-                </button>
-                <span className="module-rail-hint">{t('moduleMore')}</span>
-              </div>
               <div className="page-header">
+                <div className="module-rail">
+                  <button type="button" className="module-tab" data-active="true" title={t('modulePocHint')}>
+                    <span className="module-tab-dot" />
+                    {t('modulePoc')}
+                  </button>
+                  <span className="module-rail-hint">{t('moduleMore')}</span>
+                  <div className="header-actions">
+                    <button type="button" className="btn btn-primary" disabled={busy} onClick={() => { void refresh(true) }}>
+                      {busy ? <><span className="spinner" /> {t('refreshing')}</> : t('refresh')}
+                    </button>
+                    <button type="button" className="btn" onClick={openRisks} disabled={!overviewReady}>
+                      {t('risksNav')}
+                    </button>
+                    <button type="button" className="btn" onClick={openTimeline} disabled={!overviewReady}>
+                      {t('timelineNav')}
+                    </button>
+                    <button type="button" className="btn" onClick={() => setExportOpen(true)} disabled={!overviewReady}>
+                      {t('exportNav')}
+                    </button>
+                    <button type="button" className="btn" onClick={() => setSettingsOpen(true)} title={autoNote}>
+                      {t('refreshSettings')}
+                    </button>
+                  </div>
+                </div>
                 <div className="page-header-text">
                   <p className="page-eyebrow">{t('eyebrow')}</p>
                   <h1 className="page-title">{t('modulePoc')}</h1>
@@ -798,23 +815,6 @@ export function WorkDashboardPage({ api, locale, t }: WorkDashboardPageProps): J
                     <span>·</span>
                     <span>{refreshed}</span>
                   </p>
-                </div>
-                <div className="header-actions">
-                  <button type="button" className="btn btn-primary" disabled={busy} onClick={() => { void refresh(true) }}>
-                    {busy ? <><span className="spinner" /> {t('refreshing')}</> : t('refresh')}
-                  </button>
-                  <button type="button" className="btn" onClick={openRisks} disabled={!overviewReady}>
-                    {t('risksNav')}
-                  </button>
-                  <button type="button" className="btn" onClick={openTimeline} disabled={!overviewReady}>
-                    {t('timelineNav')}
-                  </button>
-                  <button type="button" className="btn" onClick={() => setExportOpen(true)} disabled={!overviewReady}>
-                    {t('exportNav')}
-                  </button>
-                  <button type="button" className="btn" onClick={() => setSettingsOpen(true)} title={autoNote}>
-                    {t('refreshSettings')}
-                  </button>
                 </div>
               </div>
               {overviewReady ? (

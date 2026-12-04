@@ -1,1 +1,1 @@
-![Work Dashboard preview: the DSH sidebar with "Work Dashboard" selected, a portfolio band of six figures in the centre, three project cards with stage rails and gap badges below, and the pending list on the right](preview.svg)
+![Work Dashboard preview: the DSH sidebar with Work Dashboard selected, the dark macOS-vibrancy console with its toolbar, KPI strip, collapsed portfolio band, project cards and the budget/blocker inspector](preview.png)
