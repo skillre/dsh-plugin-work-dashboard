@@ -27,7 +27,11 @@
  * network. The stacks below degrade to the platform's own Chinese faces.
  */
 export const REPORT_STYLE = `
-.rp-app{
+/* The palette lives on :root, not on .rp-app, because the body element needs the canvas
+   colour too. Scoping the variables to the app shell left an 8px browser-default
+   margin and a white strip around the whole page — the one thing a document
+   opened from file:// must not have. */
+:root{
   --canvas:#EEF0EE; --paper:#FFFFFF;
   --ink:#121A16; --ink2:#4C5651; --ink3:#7E8983; --ink4:#AEB7B2;
   --line:#D9DFDB; --line2:#E9EDEA;
@@ -39,9 +43,15 @@ export const REPORT_STYLE = `
   --sans:"Noto Sans SC","PingFang SC","Hiragino Sans GB","Microsoft YaHei",system-ui,sans-serif;
   --serif:"Noto Serif SC","Songti SC","Source Han Serif SC",Georgia,serif;
   --mono:"IBM Plex Mono",ui-monospace,"SF Mono",Menlo,monospace;
+}
+html,body{
+  margin:0; padding:0;
   background:var(--canvas); color:var(--ink);
   font-family:var(--sans); font-size:13px; line-height:1.5;
   -webkit-font-smoothing:antialiased;
+}
+.rp-app{
+  background:var(--canvas);
   padding-bottom:100px; margin:0;
 }
 .rp-app *{box-sizing:border-box;margin:0;padding:0}
@@ -110,6 +120,9 @@ export const REPORT_STYLE = `
 .rp-sectitle{font-size:17px;font-weight:600;color:var(--ink);letter-spacing:-.1px}
 .rp-secsub{font-size:11.5px;color:var(--ink3);padding-top:2px}
 .rp-secnote{font-size:11px;color:var(--ink4);flex:none}
+/* Every section after the first opens with a hairline, the way a printed form
+   separates its numbered blocks. Without it the page reads as one long scroll. */
+.rp-section-rule{border-top:1px solid var(--line2)}
 .rp-pill{padding:5px 10px;background:var(--quiet);border-radius:2px;font-family:var(--mono);font-size:10.5px;color:var(--ink2);flex:none}
 
 /* ---------- plan card ---------- */
@@ -159,6 +172,7 @@ export const REPORT_STYLE = `
 .rp-chip svg{flex:none}
 
 .rp-collapsed{display:flex;align-items:center;gap:14px;padding:12px 16px;border-bottom:1px solid var(--line2);flex-wrap:wrap}
+.rp-collapsed.is-blank{border-bottom:0;padding-bottom:2px}
 .rp-collapsed .rp-box{flex:1 1 200px}
 .rp-collapsed .rp-box input{font-size:12px;color:var(--ink4);font-style:italic}
 .rp-mini{display:inline-flex;align-items:center;gap:5px;padding:6px 10px;flex:none;border:1px solid var(--line);border-radius:2px;background:var(--paper);font-size:10.5px;color:var(--ink2);transition:all .15s}

@@ -158,7 +158,10 @@ describe('real standalone form script ↔ saved form file ↔ import', () => {
     const t = boot(buildReportHtml('progress', [seed], now))
     try {
       expect(t.errors).toEqual([])
-      expect(t.doc.querySelectorAll('.rp-item')).toHaveLength(1)
+      // One previous plan is a real work item. The blank plan-external field that
+      // section 3 opens with carries no head and no status control, so it is not
+      // counted here: `.rp-planhead` marks an actual row.
+      expect(t.doc.querySelectorAll('.rp-planhead')).toHaveLength(1)
       expect(t.doc.querySelector('[data-role="line-status"][aria-pressed="true"]')).toBeNull()
       t.fill('[data-role="round"][data-field="type"]', 'Checkpoint')
       t.fill('[data-role="round"][data-field="change"]', '证据补充')
@@ -166,7 +169,10 @@ describe('real standalone form script ↔ saved form file ↔ import', () => {
       t.node('[data-value="已完成"]', card).click()
       t.fill('[data-role="line-actual"]', '逐项填报，保留 </script> 和 & 安全文本', card)
       t.node('[data-act="add-line"]').click()
-      const extra = t.doc.querySelectorAll('.rp-item')[1]!
+      // The newly added row is the last one with a head; the blank field before it
+      // is the section's standing empty slot.
+      const heads = t.doc.querySelectorAll('.rp-planhead')
+      const extra = heads[heads.length - 1]!.closest('.rp-item') as HTMLElement
       t.fill('[data-role="line-title"]', '计划外培训', extra)
       t.node('[data-value="进行中"]', extra).click()
       t.fill('[data-role="line-actual"]', '范围已沟通', extra)

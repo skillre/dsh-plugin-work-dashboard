@@ -852,6 +852,11 @@ function reportPage(): void {
         completion: '',
       })
     }
+    // One blank plan-external row is present from the start, so "计划之外还做了
+    // 什么" opens with a field to type in instead of a button. It carries no
+    // content, so validation ignores it and `buildRound` drops it.
+    ws.lines.push(makeExtraLine(ws))
+    ws.openLines[at(ws.lines, ws.lines.length - 1).key] = false
     return ws
   }
 
@@ -1564,8 +1569,13 @@ function reportPage(): void {
     return wrap
   }
 
-  /** A section head: numbered badge, title, one-line lead, right-hand note. */
-  function sectionShell(num: string, title: string, sub: string, note: string): any {
+  /**
+   * A section head: numbered badge, title, one-line lead, right-hand note.
+   *
+   * `noteKind` picks the note's treatment. `pill` is for a count the reader
+   * scans ("3 项 · 已完成 1"); `note` is for an instruction ("三项都必填").
+   */
+  function sectionShell(num: string, title: string, sub: string, note: string, noteKind: string = 'note'): any {
     var head = el('div', 'rp-sechead')
     var left = el('div', 'rp-secl')
     // An empty `num` means this block is a continuation of the section above it,
@@ -1587,11 +1597,18 @@ function reportPage(): void {
     left.appendChild(titles)
     head.appendChild(left)
     if (note !== '') {
-      var n = el('span', 'rp-secnote')
+      var n = el('span', noteKind === 'pill' ? 'rp-pill' : 'rp-secnote')
       setText(n, note)
+      if (noteKind === 'pill') n.setAttribute('role', 'status')
       head.appendChild(n)
     }
     return head
+  }
+
+  /** A worksheet section; everything after the first sits under a hairline. */
+  function worksheetSection(rule: boolean): any {
+    var sec = el('section', rule ? 'rp-section-rule' : '')
+    return sec
   }
 
   function sectionNote(sec: any, text: string): void {
@@ -1957,7 +1974,7 @@ function reportPage(): void {
     if (text.indexOf('plan-') === 0) text = text.slice(5)
     if (text.indexOf('legacy-') === 0) return text
     var cut = text.indexOf('-')
-    return 'plan-' + (cut > 0 ? text.slice(0, cut) : text)
+    return 'plan-' + (cut > 0 ? text.slice(0, cut) : text).slice(0, 4)
   }
 
   /** One work item.
@@ -1969,6 +1986,19 @@ function reportPage(): void {
    */
   function renderLineCard(ws: WorkspaceState, line: LineState, position: number, extra: boolean): any {
     var open = ws.openLines[line.key] === true
+    // An untouched plan-external row is not a work item yet: it is the empty field
+    // waiting for one. It gets a label and an input, and nothing that looks like
+    // a filled row (no "（未命名）" title, no status control, no chips).
+    if (extra && !open && !lineHasContent(line)) {
+      var blank = el('div', 'rp-plan')
+      blank.setAttribute('data-line', line.key)
+      blank.className += ' rp-item'
+      var titleField = mkInput(line.title, '例：受邀参加客户年度安全峰会，做了 20 分钟专题分享', 500)
+      titleField.setAttribute('data-role', 'line-title')
+      titleField.setAttribute('data-line', line.key)
+      blank.appendChild(fieldWrap('line:' + line.key + ':title', '做了什么（自拟标题）', false, titleField, '', 'is-quiet'))
+      return blank
+    }
     var wrap = el('div', 'rp-plan' + (open ? ' is-open' : ''))
     wrap.setAttribute('data-line', line.key)
     wrap.className += ' rp-item'
@@ -1990,19 +2020,29 @@ function reportPage(): void {
     wrap.appendChild(head)
 
     if (!open) {
-      var row = el('div', 'rp-collapsed')
-      var actual = mkInput(line.actual, '填写实际结果…', 5000)
-      actual.setAttribute('data-role', 'line-actual')
-      actual.setAttribute('data-line', line.key)
+      var row = el('div', 'rp-collapsed' + (extra && !lineHasContent(line) ? ' is-blank' : ''))
+      // A previous plan already has its title from the ledger, so the row asks for
+      // the outcome. A plan-external item has no title yet, so the row asks for
+      // that first — the design's "做了什么（自拟标题）".
+      var first = null
+      if (extra) {
+        first = mkInput(line.title, '例：受邀参加客户年度安全峰会，做了 20 分钟专题分享', 500)
+        first.setAttribute('data-role', 'line-title')
+      } else {
+        first = mkInput(line.actual, '填写实际结果…', 5000)
+        first.setAttribute('data-role', 'line-actual')
+      }
+      first.setAttribute('data-line', line.key)
       var box = el('div', 'rp-box is-quiet')
-      box.appendChild(actual)
+      box.appendChild(first)
       row.appendChild(box)
       var counts: any[] = [
         ['evidence', 'file', '证据', line.evidence.length, line.evidence.length > 0],
         ['customer', 'chat', '反馈', 0, trim(line.customerSynced) !== '' || trim(line.customerFeedback) !== ''],
         ['ids', 'list', '场景', 0, line.scenarioIds.length + line.criteriaIds.length > 0],
       ]
-      for (var i = 0; i < counts.length; i += 1) {
+      var showChips = !extra || lineHasContent(line)
+      for (var i = 0; i < counts.length && showChips; i += 1) {
         var spec = at(counts, i)
         var button = el('button', 'rp-mini')
         button.type = 'button'
@@ -2054,11 +2094,15 @@ function reportPage(): void {
 
   function renderProgressSection(ws: WorkspaceState): any {
     var input = ws.input as ProjectInput
-    var sec = el('section', '')
+    var sec = worksheetSection(false)
     var planned = input.previousPlans.length
+    var done = 0
+    for (var i = 0; i < ws.lines.length; i += 1) {
+      if (at(ws.lines, i).status === '已完成') done += 1
+    }
     sec.appendChild(sectionShell('1', '上次定的计划，做到什么程度了',
       '逐项反馈。没做完就写没做完，比写成「推进中」有用。',
-      planned ? planned + ' 项' : '无计划'))
+      planned ? planned + ' 项 · 已完成 ' + done : '无计划', 'pill'))
 
     var general = el('p', 'rp-err rp-err-general')
     general.id = 'rp-round-error'
@@ -2088,7 +2132,10 @@ function reportPage(): void {
     var list = el('div', '')
     for (var i = 0; i < ws.lines.length; i += 1) {
       var line = at(ws.lines, i)
-      list.appendChild(renderLineCard(ws, line, i + 1, line.editableTitle))
+      // Plan-external rows belong to section 3; rendering them here would show
+      // every extra twice.
+      if (line.editableTitle) continue
+      list.appendChild(renderLineCard(ws, line, i + 1, false))
     }
     sec.appendChild(list)
 
@@ -2103,11 +2150,13 @@ function reportPage(): void {
   }
 
   function renderPlansSection(ws: WorkspaceState, num: string = '4'): any {
-    var sec = el('section', '')
+    var sec = worksheetSection(true)
     sec.appendChild(sectionShell(num, '下一轮打算做什么',
       '这里写的，下次就是对照项。', '必选其一'))
 
-    var choice = el('div', 'rp-choice' + (ws.plansChoice === '' ? ' is-error' : ''))
+    // No error styling on first paint: an unanswered radio group is the normal
+    // starting state, not a mistake. `applyIssues` marks it after a save attempt.
+    var choice = el('div', 'rp-choice')
     choice.setAttribute('role', 'group')
     choice.setAttribute('aria-label', '下轮计划')
     var options: any[] = [
@@ -2197,7 +2246,7 @@ function reportPage(): void {
 
   /** The round's own metadata: date, type, what changed. */
   function renderRoundStrip(ws: WorkspaceState, num: string = '2'): any {
-    var sec = el('section', '')
+    var sec = worksheetSection(true)
     sec.appendChild(sectionShell(num, '这一轮本身', '日期、类型、以及和上一轮相比什么变了', '三项都必填'))
 
     var grid = el('div', 'rp-three')
@@ -2221,7 +2270,7 @@ function reportPage(): void {
   }
 
   function renderExtraSection(ws: WorkspaceState): any {
-    var sec = el('section', '')
+    var sec = worksheetSection(true)
     sec.appendChild(sectionShell('3', '计划之外还做了什么',
       '临时插入的事也算进展，别让它只活在聊天记录里。', '没有就留空'))
     var list = el('div', '')
@@ -2378,7 +2427,7 @@ function reportPage(): void {
   function renderNewProject(ws: WorkspaceState): any {
     var wrap = el('div', '')
 
-    var identity = el('section', '')
+    var identity = worksheetSection(false)
     identity.appendChild(sectionShell('1', '项目身份', '谁、哪家、谁负责。阶段和状态由台账维护。', '带 * 必填'))
     var grid = el('div', 'rp-two')
     var col1 = el('div', 'rp-f')
@@ -2449,7 +2498,7 @@ function reportPage(): void {
     identity.appendChild(optional)
     wrap.appendChild(identity)
 
-    var gate = el('section', '')
+    var gate = worksheetSection(true)
     gate.appendChild(sectionShell('2', 'Gate 0 · 值不值得做', '这五项齐了，G0 评审才有意义。评审结论不在这里填。', '五项必填'))
     var areas: any[] = [
       ['whyCustomer', '客户为什么要测', ws.gate0.whyCustomer, '客户自己的痛点与压力，不是我们的卖点'],
@@ -2472,7 +2521,7 @@ function reportPage(): void {
 
     // Section 3 owns the whole optional first round, in the order the facts are
     // asked for: the round's own metadata, then what was done, then next steps.
-    var extra = el('section', '')
+    var extra = worksheetSection(true)
     extra.appendChild(sectionShell('3', '第一轮进展与下一步计划', '不填也能保存。填了就是第一轮记录。', '选填'))
     extra.appendChild(renderRoundStrip(ws, ''))
     var list = el('div', '')
@@ -3065,8 +3114,14 @@ function reportPage(): void {
       }
       return Math.max(n, 1)
     }
-    // One line per previous plan, plus date / type / change, plus the choice.
-    var total = ws.lines.length + 3 + 1
+    // One line per previous plan, plus date / type / change, plus the choice. The
+    // blank plan-external row is only counted once it has content.
+    var counted = 0
+    for (var i = 0; i < ws.lines.length; i += 1) {
+      var line = at(ws.lines, i)
+      if (!line.editableTitle || lineHasContent(line)) counted += 1
+    }
+    var total = counted + 3 + 1
     if (ws.plansChoice === 'has') total += ws.plans.length * 3
     return Math.max(total, 1)
   }
@@ -3221,6 +3276,9 @@ function reportPage(): void {
   function validateLines(ws: WorkspaceState, issues: ReportIssue[]): void {
     for (var i = 0; i < ws.lines.length; i += 1) {
       var line = at(ws.lines, i)
+      // The blank plan-external row starts empty on purpose; only a row the
+      // colleague has touched becomes a fact that needs answering.
+      if (line.editableTitle && !lineHasContent(line)) continue
       // Name the item by its own goal rather than by an array position: the
       // screen shows a plan's title, not "第 2 项", so an index would send the
       // reader counting rows to find the field the message is about.
@@ -3348,6 +3406,7 @@ function reportPage(): void {
     var lines: any[] = []
     for (var i = 0; i < ws.lines.length; i += 1) {
       var line = at(ws.lines, i)
+      if (line.editableTitle && !lineHasContent(line)) continue
       var item: any = {}
       if (line.planId !== '') item.plan_id = line.planId
       item.title = trim(line.title)
