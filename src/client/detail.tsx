@@ -540,7 +540,7 @@ function ScenarioDetail({ detail, scenarioId, t }: { detail: ProjectDetail; scen
 function PageHeader({ props }: { props: DetailProps }): JSX.Element {
   const { detail, t, position, onPrev, onNext, onBack } = props
   const summary = detail.summary
-  const org = [orgText(detail.org.system), orgText(detail.org.company), summary.pocType].filter((part) => part !== '')
+  const org = [orgText(detail.org.company), orgText(detail.org.system), summary.pocType].filter((part) => part !== '')
   const owner = summary.owner === '' ? '' : `${t('dtOwnerLabel')} ${summary.owner}`
 
   return (

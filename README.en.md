@@ -74,7 +74,7 @@ The module keeps them as four independent dimensions, renders them separately, a
 The first screen answers "where is the money and the risk" before it answers "which project is this". Six figures, each also a filter:
 
 - **Stage distribution**: a column chart of G0→G4, tinted red where a stage carries a high-severity gap; click a column to filter that stage.
-- **System / company**: horizontal bars ordered by amount; click a row to filter.
+- **Company / system**: horizontal bars ordered by amount, company first with the system beneath; click a row to filter.
 - **Project types**: a donut of `poc_type` composition, with the project count in the hole.
 - **Amount concentration**: the five largest projects and their share of the total; a concentration warning when one project exceeds a third.
 - **Dimension coverage**: four radial meters showing how much of the portfolio has each dimension.

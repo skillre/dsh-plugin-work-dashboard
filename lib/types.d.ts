@@ -423,7 +423,7 @@ export interface StageBucket {
     /** Projects in this bucket that still carry a high-severity gap. */
     highGapCount: number;
 }
-/** One row of the 体系 / 公司 breakdown. */
+/** One row of the 公司 / 体系 breakdown. */
 export interface OrgBucket {
     /** `org.system`, or `''` when unset. */
     system: string;
@@ -477,7 +477,7 @@ export interface GapRuleCount {
 export interface PortfolioAnalysis {
     /** Stage funnel, in G0→G4→closed order. */
     stages: StageBucket[];
-    /** 体系/公司 breakdown, biggest amount first. */
+    /** 公司/体系 breakdown, biggest amount first. */
     orgs: OrgBucket[];
     /** `poc_type` composition, biggest count first. */
     types: TypeBucket[];

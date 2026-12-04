@@ -454,7 +454,7 @@ describe('overview page', () => {
     expect(document.querySelectorAll('.chart-block').length).toBeGreaterThanOrEqual(6)
     expect(screen.getAllByText('组合视图').length).toBeGreaterThan(0)
     expect(screen.getAllByText('阶段分布').length).toBeGreaterThan(0)
-    expect(screen.getAllByText('体系 / 公司').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('公司 / 体系').length).toBeGreaterThan(0)
     expect(screen.getAllByText('金额集中度').length).toBeGreaterThan(0)
     expect(screen.getAllByText('四维覆盖').length).toBeGreaterThan(0)
   })
@@ -539,6 +539,8 @@ describe('overview page', () => {
     expect(document.querySelectorAll('.pcard').length).toBe(3)
     expect([...document.querySelectorAll('.pcard-name')].map((node) => node.textContent)).toContain('某某银行零信任试点')
     expect([...document.querySelectorAll('.pcard-name')].map((node) => node.textContent)).toContain('某某集团办公网改造')
+    // Cards keep the table's order: company first, system second.
+    expect([...document.querySelectorAll('.pcard-org')].map((node) => node.textContent)).toContain('人保财险 · 人保体系')
   })
 
   it('switches to the board view with one column per stage', async () => {
@@ -554,7 +556,12 @@ describe('overview page', () => {
     fireEvent.click(screen.getByRole('button', { name: '表格' }))
     await waitFor(() => expect(document.querySelectorAll('.project-row').length).toBe(3))
     const headers = [...document.querySelectorAll('.table-head th')].map((cell) => cell.textContent?.replace(/[↑↓]/g, '').trim())
-    expect(headers).toEqual(['项目', '体系/公司', '阶段', '金额', '最新进展', '缺口', '操作'])
+    expect(headers).toEqual(['项目', '公司/体系', '阶段', '金额', '最新进展', '缺口', '操作'])
+    // The company reads as the primary line and the system as the quiet one.
+    const row = [...document.querySelectorAll('.project-row')].find((node) => node.textContent?.includes('某某银行零信任试点'))
+    const cell = row?.querySelectorAll('td')[1]
+    expect(cell?.querySelector('.project-org')?.textContent).toBe('人保财险')
+    expect(cell?.querySelector('.project-org-sub')?.textContent).toBe('人保体系')
   })
 
   it('filters by search text across name, id and owner', async () => {

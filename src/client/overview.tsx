@@ -133,7 +133,10 @@ function ProjectCard({ project, selected, locale, t, onOpen }: { project: Projec
       </div>
 
       <div className="pcard-meta">
-        <span className="pcard-org">{project.system === '' ? t('emptyField') : project.system} · {project.company === '' ? t('emptyField') : project.company}</span>
+        <span className="pcard-org">
+          {project.company === '' ? (project.system === '' ? t('emptyField') : project.system) : project.company}
+          {project.company === '' || project.system === '' ? null : ` · ${project.system}`}
+        </span>
         <span className="pcard-amount">
           {project.amountWan === 0 ? '—' : formatWan(project.amountWan)}
           <span className="pcard-unit">{project.amountWan === 0 ? '' : t('statAmountUnit')}</span>
@@ -330,8 +333,10 @@ function ProjectTable({ projects, selectedId, locale, t, sortKey, sortAsc, onSor
                 <span className="project-id">{project.pocId}{project.owner === '' ? '' : ` · ${project.owner}`}</span>
               </td>
               <td>
-                <span className="project-org">{project.system === '' ? t('emptyField') : project.system}</span>
-                <span className="project-id">{project.company === '' ? t('emptyField') : project.company}</span>
+                <span className="project-org">{project.company === '' ? (project.system === '' ? t('emptyField') : project.system) : project.company}</span>
+                {project.company === '' || project.system === ''
+                  ? null
+                  : <span className="project-org-sub">{project.system}</span>}
               </td>
               <td>
                 <div className="ptable-stage">
