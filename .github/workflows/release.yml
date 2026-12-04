@@ -39,6 +39,8 @@ jobs:
       contents: read
     outputs:
       version: ${{ steps.check.outputs.version }}
+      # Carried to `publish`, which has no checkout: it must not read files.
+      name: ${{ steps.check.outputs.name }}
 
     steps:
       - name: Check out the tagged commit
@@ -61,12 +63,14 @@ jobs:
             throw new Error(`tag ${JSON.stringify(ref)} is not v<semver>`)
           }
           const tagged = ref.slice(1)
-          const declared = JSON.parse(readFileSync('package.json', 'utf8')).version
+          const manifest = JSON.parse(readFileSync('package.json', 'utf8'))
+          const declared = manifest.version
+          const named = manifest.name
           if (tagged !== declared) {
             throw new Error(`tag says ${tagged} but package.json says ${declared}; run \`npm version\` instead of editing either by hand`)
           }
-          appendFileSync(process.env.GITHUB_OUTPUT, `version=${declared}\n`)
-          console.log(`releasing ${declared}`)
+          appendFileSync(process.env.GITHUB_OUTPUT, `version=${declared}\nname=${named}\n`)
+          console.log(`releasing ${named}@${declared}`)
           NODE
 
   build:
@@ -131,13 +135,15 @@ jobs:
       - name: Skip an already-published version
         id: registry
         env:
-          PACKAGE: ${{ github.event.repository.name }}
+          PACKAGE: ${{ needs.verify.outputs.name }}
           VERSION: ${{ needs.verify.outputs.version }}
         run: |
           node --input-type=module <<'NODE'
-          import { appendFileSync, readFileSync } from 'node:fs'
-          const manifest = JSON.parse(readFileSync('package.json', 'utf8'))
-          const url = `https://registry.npmjs.org/${encodeURIComponent(manifest.name)}/${encodeURIComponent(process.env.VERSION)}`
+          import { appendFileSync } from 'node:fs'
+          // No checkout in this job on purpose: it publishes the packed artifact and
+          // nothing from the working tree. The names come from `verify`, which did
+          // check out, so this step must not reach for package.json here.
+          const url = `https://registry.npmjs.org/${encodeURIComponent(process.env.PACKAGE)}/${encodeURIComponent(process.env.VERSION)}`
           const response = await fetch(url, { headers: { accept: 'application/json' } })
           appendFileSync(process.env.GITHUB_OUTPUT, `exists=${response.status === 200}\n`)
           console.log(response.status === 200 ? 'already published; nothing to do' : 'not published yet')
