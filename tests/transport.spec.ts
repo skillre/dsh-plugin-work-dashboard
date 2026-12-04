@@ -82,7 +82,7 @@ function actions(overrides: Partial<ConsoleActions> = {}): () => Promise<Console
     async detail(pocId: string) { return pocId === 'POC-2026-001' ? DETAIL : null },
     async risks() { return { rows: [], counts: { high: 0, medium: 0, low: 0, unset: 0, total: 0 }, projectsWithRisks: 0, projectsTotal: 0 } },
     async timeline() { return { entries: [], range: null, months: [], silentProjects: [] } },
-    async exportForm() { return { files: [{ html: '<html></html>', fileName: 'form.html', projectCount: 0, pocId: null }], fileCount: 1, projectCount: 0 } },
+    async exportForm() { return { files: [{ html: '<html></html>', fileName: 'form.html', projectCount: 0, pocId: null }], fileCount: 1, projectCount: 0, archiveName: null } },
     ...overrides,
   })
 }
@@ -140,7 +140,7 @@ describe('the exact route', () => {
     const route = createExecuteRoute(actions({
       async exportForm(mode, pocIds) {
         seen.push({ mode, pocIds })
-        return { files: pocIds.map((pocId) => ({ html: '<html></html>', fileName: `${pocId}.html`, projectCount: 1, pocId })), fileCount: pocIds.length, projectCount: pocIds.length }
+        return { files: pocIds.map((pocId) => ({ html: '<html></html>', fileName: `${pocId}.html`, projectCount: 1, pocId })), fileCount: pocIds.length, projectCount: pocIds.length, archiveName: pocIds.length > 1 ? 'batch.zip' : null }
       },
     }))
     const response = await route.fetch(request({ action: 'export-form', mode: 'fill', pocIds: ['POC-2026-001'] }))

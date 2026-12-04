@@ -761,6 +761,16 @@ export interface ExportFormResult {
   fileCount: number
   /** How many projects the whole export covers; `0` for a blank form. */
   projectCount: number
+  /**
+   * Download name of the archive that carries a batch, or `null` for a batch of
+   * one (which downloads as a plain `.html`).
+   *
+   * The browser allows one automatic download per click, so a multi-project
+   * export arrives as a single `.zip` holding the same one-file-per-project set.
+   * The name is built on the Host, next to the file names, so the two cannot
+   * drift apart over the date format.
+   */
+  archiveName: string | null
 }
 
 /**

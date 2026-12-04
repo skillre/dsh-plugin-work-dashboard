@@ -6613,6 +6613,341 @@
               ]
             }
           ]
+        },
+        {
+          "type": "frame",
+          "id": "rRo0S",
+          "x": 1520,
+          "y": 2180,
+          "name": "§1 空态 · 无上轮计划",
+          "width": 1080,
+          "fill": "$paper",
+          "cornerRadius": 3,
+          "layout": "vertical",
+          "padding": [
+            40,
+            64
+          ],
+          "children": [
+            {
+              "type": "frame",
+              "id": "AqOjS",
+              "name": "空态标题行",
+              "width": "fill_container",
+              "fill": "#FFFFFF",
+              "gap": 16,
+              "padding": [
+                0,
+                0,
+                18,
+                0
+              ],
+              "justifyContent": "space_between",
+              "alignItems": "center",
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "PCHBf",
+                  "name": "空态标题左",
+                  "fill": "#FFFFFF",
+                  "gap": 11,
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "lAhFX",
+                      "name": "空态节号",
+                      "width": 24,
+                      "height": 24,
+                      "fill": "$deep",
+                      "cornerRadius": 12,
+                      "justifyContent": "center",
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "OhS61",
+                          "name": "空态节号文",
+                          "fill": "#000000",
+                          "content": "1",
+                          "fontFamily": "IBM Plex Mono",
+                          "fontSize": 11.5,
+                          "fontWeight": "500"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "t3268s",
+                      "name": "空态标题组",
+                      "fill": "#FFFFFF",
+                      "layout": "vertical",
+                      "gap": 2,
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "XA445",
+                          "name": "空态标题",
+                          "fill": "$ink",
+                          "content": "上次定的计划，做到什么程度了",
+                          "fontFamily": "Noto Sans SC",
+                          "fontSize": 17,
+                          "fontWeight": "600",
+                          "letterSpacing": -0.1
+                        },
+                        {
+                          "type": "text",
+                          "id": "i7e5o",
+                          "name": "空态副",
+                          "fill": "$ink-3",
+                          "content": "逐项反馈。没做完就写没做完，比写成「推进中」有用。",
+                          "fontFamily": "Noto Sans SC",
+                          "fontSize": 11.5,
+                          "fontWeight": "normal"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "mZ8Pt",
+                  "name": "空态计数",
+                  "fill": "$quiet",
+                  "cornerRadius": 2,
+                  "padding": [
+                    5,
+                    10
+                  ],
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "RExQH",
+                      "name": "空态计数文",
+                      "fill": "$ink-2",
+                      "content": "无计划",
+                      "fontFamily": "IBM Plex Mono",
+                      "fontSize": 10.5,
+                      "fontWeight": "normal"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "id": "hsdaY",
+              "name": "空态说明",
+              "fill": "$ink-3",
+              "textGrowth": "fixed-width",
+              "width": "fill_container",
+              "content": "上一轮没有约定计划，所以没有需要逐项对照的承诺。可以登记这轮实际做的事，或勾选下面的「本轮无实质进展」。",
+              "lineHeight": 1.7,
+              "fontFamily": "Noto Sans SC",
+              "fontSize": 12,
+              "fontWeight": "normal"
+            },
+            {
+              "type": "frame",
+              "id": "PUZpZ",
+              "name": "空态间距",
+              "width": "fill_container",
+              "height": 14,
+              "fill": "#FFFFFF"
+            },
+            {
+              "type": "frame",
+              "id": "FGaS3",
+              "name": "无进展选择·未选",
+              "width": "fill_container",
+              "fill": "$paper",
+              "cornerRadius": 2,
+              "stroke": "$line",
+              "strokeWidth": 1,
+              "gap": 11,
+              "padding": [
+                13,
+                16
+              ],
+              "alignItems": "center",
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "Aqv7R",
+                  "name": "未选方框",
+                  "width": 14,
+                  "height": 14,
+                  "fill": "$paper",
+                  "cornerRadius": 2,
+                  "stroke": "$ink-4",
+                  "strokeWidth": 1
+                },
+                {
+                  "type": "frame",
+                  "id": "q4fjj",
+                  "name": "未选文字组",
+                  "fill": "#FFFFFF",
+                  "layout": "vertical",
+                  "gap": 3,
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "iclB7",
+                      "name": "未选标题",
+                      "fill": "$ink",
+                      "content": "本轮无实质进展",
+                      "fontFamily": "Noto Sans SC",
+                      "fontSize": 13,
+                      "fontWeight": "500"
+                    },
+                    {
+                      "type": "text",
+                      "id": "sjIwx",
+                      "name": "未选副文",
+                      "fill": "$ink-3",
+                      "content": "勾选后本轮不用再填进展项，台账里会明确记成「无实质进展」。",
+                      "fontFamily": "Noto Sans SC",
+                      "fontSize": 11,
+                      "fontWeight": "normal"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "vnf4r",
+              "name": "勾选态标注",
+              "fill": "#FFFFFF",
+              "padding": [
+                18,
+                0,
+                8,
+                0
+              ],
+              "children": [
+                {
+                  "type": "text",
+                  "id": "fDkaL",
+                  "name": "勾选态标注文",
+                  "fill": "$ink-4",
+                  "content": "勾选后",
+                  "fontFamily": "IBM Plex Mono",
+                  "fontSize": 10,
+                  "fontWeight": "normal",
+                  "letterSpacing": 1
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "qPmTl",
+              "name": "无进展选择·已选",
+              "width": "fill_container",
+              "fill": "$accent-soft",
+              "cornerRadius": 2,
+              "stroke": "#BBD9C8",
+              "strokeWidth": 1,
+              "gap": 11,
+              "padding": [
+                13,
+                16
+              ],
+              "alignItems": "center",
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "n1M6hL",
+                  "name": "已选方框",
+                  "width": 14,
+                  "height": 14,
+                  "fill": "$accent",
+                  "cornerRadius": 2,
+                  "justifyContent": "center",
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "icon",
+                      "id": "RJ9ac",
+                      "name": "已选勾",
+                      "width": 9,
+                      "height": 9,
+                      "icon": "check",
+                      "library": "lucide",
+                      "fill": "#FFFFFF"
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "tLzah",
+                  "name": "已选文字组",
+                  "fill": "#E6F0EA",
+                  "layout": "vertical",
+                  "gap": 3,
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "i6Vrrb",
+                      "name": "已选标题",
+                      "fill": "$accent",
+                      "content": "本轮无实质进展",
+                      "fontFamily": "Noto Sans SC",
+                      "fontSize": 13,
+                      "fontWeight": "500"
+                    },
+                    {
+                      "type": "text",
+                      "id": "OzO2j",
+                      "name": "已选副文",
+                      "fill": "$accent",
+                      "content": "勾选后本轮不用再填进展项，台账里会明确记成「无实质进展」。",
+                      "fontFamily": "Noto Sans SC",
+                      "fontSize": 11,
+                      "fontWeight": "normal"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "zV7FY",
+              "name": "空态添加进展",
+              "fill": "#FFFFFF",
+              "gap": 5,
+              "padding": [
+                18,
+                0,
+                0,
+                0
+              ],
+              "alignItems": "center",
+              "children": [
+                {
+                  "type": "icon",
+                  "id": "NMGlS",
+                  "name": "空态添加图标",
+                  "width": 12,
+                  "height": 12,
+                  "icon": "plus",
+                  "library": "lucide",
+                  "fill": "$accent"
+                },
+                {
+                  "type": "text",
+                  "id": "kDco2",
+                  "name": "空态添加文",
+                  "fill": "$accent",
+                  "content": "添加一条进展",
+                  "fontFamily": "Noto Sans SC",
+                  "fontSize": 11.5,
+                  "fontWeight": "500"
+                }
+              ]
+            }
+          ]
         }
       ]
     }

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { JSDOM } from 'jsdom'
 import YAML from 'yaml'
-import { buildReportHtml, reportFileNames } from '../src/report-form.js'
+import { buildReportHtml, reportArchiveName, reportFileNames } from '../src/report-form.js'
 import { buildDossier, previousPlans, projectBase, readReport } from '../src/report-contract.js'
 import { prepareReport } from '../src/report-import.js'
 import { scanGaps } from '../src/gap.js'
@@ -145,6 +145,8 @@ describe('one form file per project', () => {
     ])
     expect(reportFileNames('new', [], date)).toEqual(['新建项目_2026-12-02.html'])
     for (const name of names) expect(name).not.toMatch(/[\\/:*?"<>|]/)
+    // A batch travels as one archive: a single click may start one download.
+    expect(reportArchiveName(date)).toBe('记录进展_2026-12-02.zip')
   })
 
   it('warns instead of merging when a closed project is selected', () => {
@@ -363,3 +365,61 @@ describe('the progress ring tells the truth', () => {
 function viWait(ms = 60): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms))
 }
+
+describe('a project whose last round set no plans', () => {
+  /** `progress: []` is the no-plans case: there is nothing to compare against. */
+  const noPlans: PocRecord = { ...seed, progress: [] }
+
+  it('offers the no-progress option as a full-width row, not an inline chip', () => {
+    const t = boot(buildReportHtml('progress', [noPlans], now))
+    try {
+      expect(t.errors).toEqual([])
+      const row = t.node('.rp-noop')
+      // The previous version reused the mini-button used inside dense plan rows,
+      // which wrapped its label onto three lines in a 174px box. A statement about
+      // the whole round must not borrow that surface.
+      expect(row.className).not.toContain('rp-mini')
+      expect(row.getAttribute('data-n')).toBeNull()
+      expect(t.node<HTMLInputElement>('.rp-noop input[type=checkbox]').checked).toBe(false)
+      expect(row.textContent).toContain('本轮无实质进展')
+      // The explanation sits under the title, so the row is readable at a glance.
+      expect(t.node('.rp-noop .rp-noop-t').textContent).toBe('本轮无实质进展')
+      expect(t.node('.rp-noop .rp-noop-s').textContent).toContain('台账里会明确记成')
+    } finally { t.close() }
+  })
+
+  it('marks the row as chosen and disables the change select', () => {
+    const t = boot(buildReportHtml('progress', [noPlans], now))
+    try {
+      const box = t.node<HTMLInputElement>('.rp-noop input[type=checkbox]')
+      box.checked = true
+      box.dispatchEvent(new t.doc.defaultView!.Event('change', { bubbles: true }))
+      expect(t.node('.rp-noop').getAttribute('data-n')).toBe('1')
+      expect(t.node<HTMLSelectElement>('[data-role="round"][data-field="change"]').disabled).toBe(true)
+      expect(t.node<HTMLSelectElement>('[data-role="round"][data-field="change"]').value).toBe('无实质进展')
+      // Unchecking restores the select instead of leaving it stuck.
+      box.checked = false
+      box.dispatchEvent(new t.doc.defaultView!.Event('change', { bubbles: true }))
+      expect(t.node('.rp-noop').getAttribute('data-n')).toBeNull()
+      expect(t.node<HTMLSelectElement>('[data-role="round"][data-field="change"]').disabled).toBe(false)
+    } finally { t.close() }
+  })
+
+  it('saves 无实质进展 without inventing a work line', async () => {
+    const t = boot(buildReportHtml('progress', [noPlans], now))
+    try {
+      t.fill('[data-role="round"][data-field="type"]', 'Checkpoint')
+      const box = t.node<HTMLInputElement>('.rp-noop input[type=checkbox]')
+      box.checked = true
+      box.dispatchEvent(new t.doc.defaultView!.Event('change', { bubbles: true }))
+      // A round still has to say what comes next; "nothing this round" is about
+      // the past, not an answer to the next-plan question.
+      t.node('[data-role="plans-choice"][data-value="none"]').click()
+      t.node('[data-act="save"]').click()
+      expect(t.errors).toEqual([])
+      expect(t.blobs).toHaveLength(1)
+      const report = readReport(await t.blobs[0]!.text())
+      expect(report.changes[0]?.round).toMatchObject({ change: '无实质进展', lines: [] })
+    } finally { t.close() }
+  })
+})

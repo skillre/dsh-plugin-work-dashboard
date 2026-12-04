@@ -25,7 +25,7 @@ import { text } from './gap.js'
 import { canReportProgress } from './progress.js'
 import { buildDossier } from './report-contract.js'
 import type { DossierProject } from './report-contract.js'
-import { buildReportHtml, reportFileName, reportFileNames } from './report-form.js'
+import { buildReportHtml, reportArchiveName, reportFileName, reportFileNames } from './report-form.js'
 import { registerBundledSkills } from './skill.js'
 import { createExecuteRoute } from './transport.js'
 import type { ConsoleActions, HostConnection } from './transport.js'
@@ -164,6 +164,7 @@ export function createRuntime(config: WorkDashboardConfig, options: { home?: str
           files: [{ html: buildReportHtml('new', [], stamp), fileName: reportFileName('new', null, stamp), projectCount: 0, pocId: null }],
           fileCount: 1,
           projectCount: 0,
+          archiveName: null,
         }
       }
       const wanted = new Set(pocIds)
@@ -183,7 +184,12 @@ export function createRuntime(config: WorkDashboardConfig, options: { home?: str
         projectCount: 1,
         pocId: text(record.poc_id),
       }))
-      return { files, fileCount: files.length, projectCount: records.length }
+      return {
+        files,
+        fileCount: files.length,
+        projectCount: records.length,
+        archiveName: files.length > 1 ? reportArchiveName(stamp) : null,
+      }
     },
   }
 }

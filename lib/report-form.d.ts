@@ -32,3 +32,14 @@ export declare function reportFileNames(intent: 'new' | 'progress', projects: re
     owner?: string;
     pocId?: string;
 }[], now?: Date): string[];
+/**
+ * The download name of a multi-project batch.
+ *
+ * A batch travels as ONE archive because browsers allow a single automatic
+ * download per click: the second `<a download>` in the same gesture is blocked
+ * (or silently dropped) unless the user grants "multiple downloads" for the
+ * origin, which is a permission prompt most people never notice. One archive is
+ * one download, so every selected project actually arrives. Inside it the files
+ * are still one form per project.
+ */
+export declare function reportArchiveName(now?: Date): string;

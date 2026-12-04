@@ -401,7 +401,7 @@ function makeApi(options: {
       const files = mode === 'blank'
         ? [{ html: '<html></html>', fileName: '新建项目_2026-12-01.html', projectCount: 0, pocId: null }]
         : pocIds.map((pocId) => ({ html: '<html></html>', fileName: `${pocId}.html`, projectCount: 1, pocId }))
-      return { files, fileCount: files.length, projectCount: pocIds.length }
+      return { files, fileCount: files.length, projectCount: pocIds.length, archiveName: files.length > 1 ? '记录进展_2026-12-01.zip' : null }
     },
   }
   return api as unknown as ClientApi & { refreshCalls: number; lastExport?: { mode: string; pocIds: string[] } }
@@ -767,24 +767,61 @@ describe('export form', () => {
     await waitFor(() => expect(api.lastExport?.pocIds).toEqual(['POC-2026-001']))
   })
 
-  it('downloads one file per selected project', async () => {
-    const api = makeApi()
-    await renderPage(api)
-    fireEvent.click(screen.getByRole('button', { name: '导出表单' }))
+  /**
+   * Capture what the dialog hands the browser as downloads.
+   *
+   * A batch is ONE download: a click may start a single automatic download, and
+   * the rest of a loop over files is blocked by the browser's "automatic
+   * downloads" permission — which reads as "only one project exported". So the
+   * assertion is on the number of downloads, not just their names.
+   */
+  function captureDownloads(): { names: string[]; restore(): void } {
     const names: string[] = []
     const originalClick = HTMLAnchorElement.prototype.click
     HTMLAnchorElement.prototype.click = function capture(this: HTMLAnchorElement) {
       if (this.download !== '') names.push(this.download)
     }
+    return { names, restore: () => { HTMLAnchorElement.prototype.click = originalClick } }
+  }
+
+  it('downloads a batch of projects as one archive', async () => {
+    const api = makeApi()
+    await renderPage(api)
+    fireEvent.click(screen.getByRole('button', { name: '导出表单' }))
+    const capture = captureDownloads()
     try {
       fireEvent.click(screen.getByRole('button', { name: '全选' }))
       fireEvent.click(screen.getByRole('button', { name: '生成表单文件' }))
-      await waitFor(() => expect(names).toHaveLength(3), { timeout: 3000 })
+      await waitFor(() => expect(capture.names).toHaveLength(1), { timeout: 3000 })
     } finally {
-      HTMLAnchorElement.prototype.click = originalClick
+      capture.restore()
     }
-    expect([...names].sort()).toEqual(['POC-2026-001.html', 'POC-2026-002.html', 'POC-2026-003.html'])
-    expect(new Set(names).size).toBe(3)
+    expect(capture.names).toEqual(['记录进展_2026-12-01.zip'])
+  })
+
+  it('downloads a single project as a plain html file', async () => {
+    const api = makeApi()
+    await renderPage(api)
+    fireEvent.click(screen.getByRole('button', { name: '导出表单' }))
+    const capture = captureDownloads()
+    try {
+      const row = [...document.querySelectorAll('.export-row')].find((item) => item.textContent?.includes('POC-2026-001'))
+      fireEvent.click(row!.querySelector('input')!)
+      fireEvent.click(screen.getByRole('button', { name: '生成表单文件' }))
+      await waitFor(() => expect(capture.names).toHaveLength(1), { timeout: 3000 })
+    } finally {
+      capture.restore()
+    }
+    expect(capture.names).toEqual(['POC-2026-001.html'])
+  })
+
+  it('says a batch arrives as one zip before it is generated', async () => {
+    const api = makeApi()
+    await renderPage(api)
+    fireEvent.click(screen.getByRole('button', { name: '导出表单' }))
+    fireEvent.click(screen.getByRole('button', { name: '全选' }))
+    expect(screen.getByText(/会下载 1 个 zip/)).toBeTruthy()
+    void api
   })
 
   it('asks for a blank form when the new-project intent is chosen', async () => {

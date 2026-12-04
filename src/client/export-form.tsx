@@ -26,6 +26,7 @@ import { canReportProgress } from '../progress.js'
 import type { ClientApi } from './api.js'
 import type { ProjectSummary } from '../types.js'
 import { format, type Translate } from './text.js'
+import { buildZip } from './zip.js'
 
 /** One row in the selection list. */
 interface SelectableProject {
@@ -116,14 +117,27 @@ export function ExportFormDialog({ api, projects, t, onClose, onError }: {
    * other stages can be restored by changing the filter, but never sent unseen.
    */
   /**
-   * Generate and download one file per project.
+   * Download the batch.
    *
-   * The Host returns a list rather than one merged document: every project is
-   * filled in by its own owner. Downloads are spaced out because a browser asks
-   * for permission on a burst of automatic downloads, and grouping them makes
-   * the request arrive as "several files from this site" instead of a stream of
-   * unexplained prompts.
+   * A batch of one is a plain `.html`. A batch of several is ONE `.zip`: a single
+   * click may only start one automatic download, and the rest of a multi-click
+   * loop is blocked by the browser's "automatic downloads" permission — which
+   * looks exactly like "only one file exported". Inside the archive the files are
+   * still one form per project, so nothing about the hand-off changes.
    */
+  const save = (fileName: string, payload: Blob): void => {
+    const url = URL.createObjectURL(payload)
+    const anchor = document.createElement('a')
+    anchor.href = url
+    anchor.download = fileName
+    document.body.appendChild(anchor)
+    anchor.click()
+    anchor.remove()
+    // Revoke on the next tick: the browser needs the URL alive until the
+    // download starts, and a leaked one pins the document in memory.
+    setTimeout(() => URL.revokeObjectURL(url), 4_000)
+  }
+
   const generate = async (): Promise<void> => {
     if (intent === 'progress' && selectedIds.length === 0) return
     setBusy(true)
@@ -132,19 +146,12 @@ export function ExportFormDialog({ api, projects, t, onClose, onError }: {
       const result = await api.exportForm(mode, mode === 'blank' ? [] : selectedIds)
       const files = Array.isArray(result.files) ? result.files : []
       if (files.length === 0) throw new Error(t('exportFailed'))
-      for (const [index, file] of files.entries()) {
-        if (index > 0) await new Promise((resolve) => setTimeout(resolve, 350))
-        const blob = new Blob([file.html], { type: 'text/html;charset=utf-8' })
-        const url = URL.createObjectURL(blob)
-        const anchor = document.createElement('a')
-        anchor.href = url
-        anchor.download = file.fileName
-        document.body.appendChild(anchor)
-        anchor.click()
-        anchor.remove()
-        // Revoke on the next tick: the browser needs the URL alive until the
-        // download starts, and a leaked one pins the document in memory.
-        setTimeout(() => URL.revokeObjectURL(url), 4_000)
+      if (files.length === 1) {
+        const only = files[0]!
+        save(only.fileName, new Blob([only.html], { type: 'text/html;charset=utf-8' }))
+      } else {
+        const archive = buildZip(files.map((file) => ({ name: file.fileName, content: file.html })))
+        save(result.archiveName ?? '记录进展.zip', archive)
       }
       onClose()
     } catch (error) {
@@ -265,7 +272,11 @@ export function ExportFormDialog({ api, projects, t, onClose, onError }: {
 
           {intent === 'new' ? null : (
             <div className="helper-box">
-              {selectedIds.length === 0 ? t('exportBlankHint') : t('exportHint')}
+              {selectedIds.length === 0
+                ? t('exportBlankHint')
+                : selectedIds.length === 1
+                  ? t('exportHint')
+                  : format(t('exportArchiveHint'), { count: selectedIds.length })}
             </div>
           )}
         </div>
